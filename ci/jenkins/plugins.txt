@@ -1,0 +1,10 @@
+workflow-aggregator
+pipeline-groovy-lib
+git
+credentials-binding
+ssh-credentials
+plain-credentials
+junit
+timestamper
+pipeline-stage-view
+htmlpublisher

@@ -1,0 +1,125 @@
+{
+  "$doc": "Huellas del restaurante original (El Ojo del Amo) que una copia de la plantilla debe reemplazar (DR31, docs/34). La lee scripts/plantilla-revisar.mjs. No se edita en la copia: es la lista de lo que hay que buscar.",
+  "textos": [
+    { "texto": "Ojo del Amo", "que_es": "nombre comercial" },
+    { "texto": "La Casa del Cordero", "que_es": "lema" },
+    { "texto": "ojodelamo", "que_es": "cuenta o dominio del original" },
+    { "texto": "ojo-del-amo.vercel.app", "que_es": "dominio publicado" },
+    {
+      "texto": "ewsjwcqnklixhgfstrix",
+      "que_es": "proyecto Supabase anterior del original (app_storage_host hasta D122)"
+    },
+    {
+      "texto": "pbfzrteqrbbbzzordvgp",
+      "que_es": "proyecto Supabase del original (app_storage_host desde D122)"
+    },
+    {
+      "texto": "Zqae40DwsDdEiqCkZiA-GTKruw-xCpWMk8Wtkw8gIzg",
+      "que_es": "token de Google Search Console"
+    },
+    { "texto": "Carcelén", "que_es": "barrio del local" },
+    { "texto": "Francisco del Campo", "que_es": "dirección del local" },
+    { "texto": "El-Ojo-Del-Amo-Uio", "que_es": "página de Facebook" },
+    { "texto": "el_ojo_del_amo", "que_es": "cuenta de Instagram" },
+    {
+      "texto": "Rack de Cordero",
+      "que_es": "plato del original (carta, especialidades, pruebas)"
+    },
+    {
+      "texto": "Oveja Negra",
+      "que_es": "plato del original (carta, especialidades, pruebas)"
+    },
+    {
+      "texto": "Yaguarlocro",
+      "que_es": "plato del original (carta, especialidades, pruebas)"
+    },
+    { "texto": "#c9a24b", "que_es": "dorado de la paleta original" }
+  ],
+  "imagenes": [
+    {
+      "archivo": "public/hero-parrilla.webp",
+      "sha256": "1d2dc0136b747449",
+      "que_es": "foto de la portada"
+    },
+    {
+      "archivo": "public/og-default.jpg",
+      "sha256": "95828d2d4bdec052",
+      "que_es": "imagen al compartir en redes"
+    },
+    {
+      "archivo": "public/favicon.ico",
+      "sha256": "6c6047d34740495d",
+      "que_es": "imagen del favicon de respaldo"
+    },
+    {
+      "archivo": "public/marca/favicon.svg",
+      "sha256": "222a526f6a13993e",
+      "que_es": "imagen del favicon por tema"
+    },
+    {
+      "archivo": "public/marca/emblema-claro.webp",
+      "sha256": "b5131a3eec1e36c7",
+      "que_es": "imagen del emblema (tema claro)"
+    },
+    {
+      "archivo": "public/marca/emblema-oscuro.webp",
+      "sha256": "812206907ac3c909",
+      "que_es": "imagen del emblema (tema oscuro)"
+    },
+    {
+      "archivo": "public/marca/logo-claro.webp",
+      "sha256": "ee8ce9d6eb69d55d",
+      "que_es": "imagen del logo completo (tema claro)"
+    },
+    {
+      "archivo": "public/marca/logo-oscuro.webp",
+      "sha256": "7bb9a9b60864accc",
+      "que_es": "imagen del logo completo (tema oscuro)"
+    },
+    {
+      "archivo": "public/marca/apple-touch-icon.png",
+      "sha256": "9023d9b896a862ef",
+      "que_es": "imagen del ícono del iPhone"
+    },
+    {
+      "archivo": "public/marca/app-192.png",
+      "sha256": "f46e4e9bfc7b5ea8",
+      "que_es": "imagen del ícono de la web instalada (192 px)"
+    },
+    {
+      "archivo": "public/marca/app-512.png",
+      "sha256": "fbf295e46843e852",
+      "que_es": "imagen del ícono de la web instalada (512 px)"
+    },
+    {
+      "archivo": "public/marca/app-maskable-512.png",
+      "sha256": "b6fea320b1c2e546",
+      "que_es": "imagen del ícono de Android con margen"
+    },
+    {
+      "archivo": "public/marca/insignia-aviso.png",
+      "sha256": "19c438d3424b4659",
+      "que_es": "imagen de la silueta de los avisos"
+    },
+    {
+      "archivo": "public/fotos/corte-de-brazo-y-pierna.webp",
+      "sha256": "1edfb5987b676299",
+      "que_es": "foto de la portada: el cordero"
+    },
+    {
+      "archivo": "public/fotos/parrillada-de-pollo.webp",
+      "sha256": "2498135410c14b5d",
+      "que_es": "foto de la portada: la parrilla"
+    },
+    {
+      "archivo": "public/fotos/big-smash.webp",
+      "sha256": "3e9df43a641b656b",
+      "que_es": "foto de la portada: la hamburguesa"
+    },
+    {
+      "archivo": "public/fotos/seco-de-chivo.webp",
+      "sha256": "62a0ee207f68fd8f",
+      "que_es": "foto de la portada: la cocina ecuatoriana"
+    }
+  ]
+}

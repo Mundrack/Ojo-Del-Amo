@@ -1,0 +1,20 @@
+# Finales de línea LF en todas las plataformas (evita el ruido CRLF/LF de Windows).
+* text=auto eol=lf
+
+# Binarios
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.docx binary
+*.glb binary
+*.xlsx binary
+*.woff binary
+*.woff2 binary
+
+# Esquemas oficiales que se guardan byte a byte (su huella se comprueba en
+# las pruebas; G14b: el XSD del RDEP viene en ISO-8859-1 con CRLF).
+supabase/functions/compliance-files/xsd/*.xsd -text

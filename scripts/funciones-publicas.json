@@ -1,0 +1,3297 @@
+{
+  "$doc": "Lista blanca de EXECUTE por la API (regla S12 de docs/00; hallazgos seguridad-bd-9 y pruebas-4 de docs/26). Clave = nombre con la firma que devuelve pg_get_function_identity_arguments. `roles` = quién puede ejecutarla por PostgREST; [] = interna (solo la llaman otras funciones SECURITY DEFINER). La compara scripts/verificar-privilegios.mjs con el catálogo del Supabase local en la CI y tests/unit/funciones-publicas.test.ts con las migraciones y con la matriz §4b de scripts/verificar-esquema.mjs. Toda función nueva agrega su fila aquí y en esa matriz en el mismo commit.",
+  "funciones": {
+    "create_order(p_order jsonb, p_items jsonb)": {
+      "roles": ["anon", "authenticated"],
+      "por_que": "RPC pública del pedido; valida y limita por dentro; desde 3.3 exige los datos del comprador por encima del tope de consumidor final (billing_required); desde D81 solo la versión vigente de la política y desde D82 la transferencia del público solo con la cuenta guardada"
+    },
+    "track_orders(p_ids uuid[])": {
+      "roles": [],
+      "por_que": "Seguimiento por link (versión vieja): la web usa track_orders_v2 desde H06b y la revisión de 2.3 le quitó EXECUTE; queda para volver atrás con un grant"
+    },
+    "track_orders_v2(p_ids uuid[])": {
+      "roles": ["anon", "authenticated"],
+      "por_que": "Seguimiento por link con {ok, orders} (H06b)"
+    },
+    "discard_receipt(p_path text)": {
+      "roles": ["anon", "authenticated"],
+      "por_que": "Encola un comprobante huérfano; solo rutas del bucket, con límite por IP"
+    },
+    "reserve_receipt_upload(p_mime text)": {
+      "roles": ["anon", "authenticated"],
+      "por_que": "F-174: la ruta reservada (15 minutos) para subir una captura de pago; el público con tope por conexión y entre todos, el personal por persona"
+    },
+    "receipt_slot_ok(p_name text)": {
+      "roles": ["anon", "authenticated"],
+      "por_que": "F-174: la usa la policy receipts_insert_anyone del bucket (se evalúa con el rol de quien sube); solo dice si una ruta al azar está reservada"
+    },
+    "get_payment_settings()": {
+      "roles": ["anon", "authenticated"],
+      "por_que": "Datos para transferir, sin exponer la tabla"
+    },
+    "online_payment_prepare(p jsonb)": {
+      "roles": [],
+      "por_que": "3b: prepara un intento de pago en línea; solo service_role (Edge Function payphone)"
+    },
+    "online_payment_confirm(p jsonb)": {
+      "roles": [],
+      "por_que": "3b: registra la confirmación de PayPhone; solo service_role"
+    },
+    "online_payment_reverse_info(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "3b.3: el cobro en línea que se puede anular en PayPhone, solo para quien autorizó la devolución (la llama la Edge Function payphone con su sesión)"
+    },
+    "online_payments_reverse_due(p_limit integer)": {
+      "roles": [],
+      "por_que": "F-140: los cobros en línea que hay que anular en PayPhone y todavía se pueden (el mismo día, menos de 12 intentos), para la Edge Function payphone; solo service_role"
+    },
+    "online_reverse_max_attempts()": {
+      "roles": [],
+      "por_que": "Interna (F-140): los intentos de la tarea payphone-reverse antes de dejar la devolución para hacerla a mano"
+    },
+    "order_online_reverse(o orders)": {
+      "roles": ["authenticated"],
+      "por_que": "F-140: si la anulación en PayPhone de un cobro devuelto está pendiente o va por transferencia, como columna calculada para la tarjeta; solo para el personal (el público recibe null)"
+    },
+    "online_payment_voided(p jsonb)": {
+      "roles": [],
+      "por_que": "3b: anota si PayPhone anuló un pago; solo service_role"
+    },
+    "get_order_sounds()": {
+      "roles": ["anon", "authenticated"],
+      "por_que": "6.7/6.8: los tonos y la voz que eligió el dueño para el seguimiento del pedido, sin exponer app_settings"
+    },
+    "order_hours_status(p jsonb)": {
+      "roles": ["anon", "authenticated"],
+      "por_que": "D123: el horario de una sucursal (abierto, cerrado o sin horario, y cuándo abre) para la carta y el carrito de la web y el aviso del panel; solo lectura, sin exponer business_hours ni el calendario de feriados"
+    },
+    "branch_hours_state(p_branch uuid, p_at timestamp with time zone)": {
+      "roles": [],
+      "por_que": "Interna (D123; v2 de D125): si la sucursal atiende en un instante, en hora de Quito, con el horario del negocio, la decisión de cada feriado y, sin ella, closed_on_holidays; la leen order_hours_check y order_hours_status"
+    },
+    "menu_weekdays_text(p_days smallint[])": {
+      "roles": [],
+      "por_que": "Interna (D126): los días de available_weekdays como se dicen («los sábados y domingos»), para el mensaje item_not_on_day de create_order"
+    },
+    "holiday_hours_list()": {
+      "roles": ["authenticated"],
+      "por_que": "D125: Configuración → Negocio, los feriados de los próximos 12 meses con la decisión de cada uno; is_admin() por dentro (forbidden para el resto)"
+    },
+    "save_holiday_hours(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "D125: guarda la decisión de un feriado (como los demás, abrimos con horario o cerramos); is_admin() por dentro, valida antes de castear y queda en la bitácora"
+    },
+    "order_hours_check(p_branch uuid, p_at timestamp with time zone, p_reservation boolean)": {
+      "roles": [],
+      "por_que": "Interna (D123): el rechazo closed_now o reservation_closed con su mensaje; la llaman create_order y create_reservation solo para el público"
+    },
+    "get_guided_config()": {
+      "roles": ["anon", "authenticated"],
+      "por_que": "6.1: lo público del pedido guiado (los locales con web_orders y sus mesas, desde cuántas personas salen los especiales y, desde F-338, el plazo del permiso de salud), sin exponer branches ni app_settings"
+    },
+    "create_reservation(p_reservation jsonb, p_accounts jsonb)": {
+      "roles": ["anon", "authenticated"],
+      "por_que": "6.1 B: la reserva por cuentas de la web (todo o la mitad por transferencia con comprobante; desde D82, solo con la cuenta guardada) y del panel (orders.create; lo pagado con payments.confirm); valida y limita por dentro y crea cada cuenta por create_order"
+    },
+    "add_order_items(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "6.1 B: el personal (orders.create en la sucursal) agrega platos a una cuenta de una reserva abierta; el cliente recibe forbidden"
+    },
+    "append_order_items(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "F-247 (28-oct): el personal (orders.create en la sucursal de la orden) agrega platos a una orden sin cobrar que no es de una reserva (el ticket de una mesa o para llevar), por create_order en modo agregar; el cliente recibe forbidden"
+    },
+    "add_reservation_account(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "6.1 B-5 (dividir al llegar, 22-oct): el personal (orders.create en la sucursal) agrega una cuenta a una reserva; el cliente recibe forbidden"
+    },
+    "rename_reservation_account(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "6.1 B-5: el personal (orders.create) cambia el nombre de una cuenta sin cobrar; el cliente recibe forbidden"
+    },
+    "move_reservation_item(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "6.1 B-5: el personal (orders.create) pasa un plato a otra cuenta sin cobrar de la misma reserva, con lo pagado por el anticipo; el cliente recibe forbidden"
+    },
+    "register_reservation_payment(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "6.1 B: «Pagos de la reserva»: payments.confirm registra lo pagado, hasta lo que falta; el efectivo entra en su turno; el cliente recibe forbidden"
+    },
+    "verify_reservation_payment(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "6.1 B: payments.confirm verifica o rechaza (con motivo) la transferencia de la web; el cliente recibe forbidden"
+    },
+    "mark_reservation_seen(p_reservation uuid)": {
+      "roles": ["authenticated"],
+      "por_que": "6.1 B: quien ve pedidos (orders.view) marca vista una reserva nueva (la pestaña deja de titilar); el cliente recibe forbidden"
+    },
+    "cancel_reservation(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "6.1 B: orders.update_status cancela una reserva sin dinero verificado, con motivo y la contraseña reciente; con anticipo responde refund_request_required"
+    },
+    "order_advance_applied(p_order uuid)": {
+      "roles": [],
+      "por_que": "Interna (6.1 B): lo que el anticipo de la reserva ya pagó de un pedido; la usan la caja, los libros, la factura y el seguimiento"
+    },
+    "order_reservation_locked(p_order uuid)": {
+      "roles": [],
+      "por_que": "Interna (6.1 B, revisión F-60): si una cuenta se resuelve desde su reserva (algo pagado por el anticipo, o platos pedidos al reservar con un anticipo verificado o por verificar); la usan las guardas de cancelar, anular, devolver, revertir y quitar"
+    },
+    "reservation_apply_advance(p_reservation uuid)": {
+      "roles": [],
+      "por_que": "Interna (6.1 B): reparte lo verificado en los platos pedidos al reservar; la llaman las funciones de pagos"
+    },
+    "orders_touch(p_ids uuid[])": {
+      "roles": [],
+      "por_que": "Interna (F-270, D76): reescribe filas de orders sin cambiar valores para que Realtime avise al panel en vivo, que escucha solo orders; la llaman mark_driver_paid y reservation_touch_orders"
+    },
+    "reservation_touch_orders(p_reservation uuid)": {
+      "roles": [],
+      "por_que": "Interna (F-270, D76): orders_touch sobre los pedidos de las cuentas de una reserva; la llaman register_reservation_payment, verify_reservation_payment y attach_order_receipt (rama de reservas)"
+    },
+    "reservation_summary(p_reservation uuid)": {
+      "roles": [],
+      "por_que": "Interna (6.1 B): la respuesta de create_reservation (cuentas, pedidos y anticipo)"
+    },
+    "acct_reservation_payment_target(p_payment uuid)": {
+      "roles": [],
+      "por_que": "Interna (6.1 B): lo que debería haber en los libros de un pago de reserva verificado (Anticipos de clientes)"
+    },
+    "get_payment_options()": {
+      "roles": ["anon", "authenticated"],
+      "por_que": "Formas de pago que la web ofrece (tarjeta en el local, efectivo al retirar y contra entrega), sin exponer la tabla (1.7); desde 3.3 también si Facturación está encendida y el tope de consumidor final; desde D82, si hay cuenta guardada para la transferencia (transfer)"
+    },
+    "is_admin()": {
+      "roles": ["anon", "authenticated"],
+      "por_que": "La evalúan las policies de RLS con el rol que consulta; con admin_mfa_required exige aal2 (H09)"
+    },
+    "is_translations(p jsonb)": {
+      "roles": ["anon", "authenticated"],
+      "por_que": "CHECK de menu_items y menu_categories: corre con el rol que escribe"
+    },
+    "set_app_setting(p_key text, p_value jsonb, p_reason text)": {
+      "roles": ["authenticated"],
+      "por_que": "Solo admin por dentro (is_admin); el cliente recibe forbidden. Desde B9.1 (S15), los plazos de conservación y subir un tope de la IA piden la reautenticación fuerte y el motivo"
+    },
+    "setting_needs_strong_auth(p_key text, p_old jsonb, p_new jsonb)": {
+      "roles": [],
+      "por_que": "Interna (B9.1, S15): si cambiar ese ajuste pide la reautenticación fuerte; la usa set_app_setting"
+    },
+    "register_purchase(p jsonb, p_apply_stock boolean)": {
+      "roles": ["authenticated"],
+      "por_que": "El dueño, o quien administra los gastos o lleva el inventario (DR34), por dentro; las compras del hogar, solo el dueño"
+    },
+    "set_recipe(p_menu_item_id uuid, p_target_batch integer, p_rows jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "El dueño o quien lleva el inventario (inventory.manage, DR34) por dentro; los demás reciben forbidden"
+    },
+    "delete_purchase(p_purchase_id uuid)": {
+      "roles": [],
+      "por_que": "R6b-2: las compras ya no se borran por la API (se anulan con void_purchase); queda solo para el mantenimiento"
+    },
+    "daily_points(p_from date, p_to date)": {
+      "roles": ["authenticated"],
+      "por_que": "El dueño, quien ve las finanzas (finance_guard) o quien administra los gastos (DR34) por dentro; los demás reciben una lista vacía. Desde D72 trae el IVA y la nómina del mes por día; la nómina, solo con finance_guard (quien solo administra los gastos la recibe en 0)"
+    },
+    "orders_kpis()": {
+      "roles": ["authenticated"],
+      "por_que": "D50 (F-260): las cifras de la cabecera de Órdenes; el dueño o quien tiene orders.view en alguna sucursal (los conteos, de lo que la lista le deja ver) y, con finance_guard, las ventas y lo cobrado de hoy como Finanzas (si no, null); el cliente y los demás reciben forbidden"
+    },
+    "household_purchase_totals(p_from date, p_to date)": {
+      "roles": ["authenticated"],
+      "por_que": "El dueño o quien ve las finanzas por dentro (finance_guard, DR34); los demás reciben una lista vacía"
+    },
+    "anonymize_old_orders(p_contact_days integer, p_billing_years integer)": {
+      "roles": ["authenticated"],
+      "por_que": "Solo admin por dentro; desde H08 delega en run_scheduled_retention con origen manual"
+    },
+    "request_ip_headers()": {
+      "roles": ["authenticated"],
+      "por_que": "Diagnóstico de cabeceras, solo admin por dentro (H06b, DR41)"
+    },
+    "export_my_data()": {
+      "roles": ["authenticated"],
+      "por_que": "Derecho de acceso y portabilidad del cliente (LOPDP)"
+    },
+    "delete_my_account()": {
+      "roles": ["authenticated"],
+      "por_que": "Derecho de supresión del cliente (LOPDP); el admin recibe forbidden"
+    },
+    "ensure_my_profile()": {
+      "roles": ["authenticated"],
+      "por_que": "F-238 (ARQ-15): crea el perfil cliente que le falta a la propia cuenta si handle_new_user no pudo (la llama /mis-pedidos); si ya existe no cambia nada"
+    },
+    "rate_limit_hit(p_scope text, p_key text, p_limit integer, p_window_seconds integer)": {
+      "roles": [],
+      "por_que": "Interna: inflar un contador ajeno bloquearía a otra persona"
+    },
+    "rate_limits_active()": {
+      "roles": [],
+      "por_que": "Interna"
+    },
+    "client_ip()": {
+      "roles": [],
+      "por_que": "Interna"
+    },
+    "is_valid_cedula(p text)": {
+      "roles": [],
+      "por_que": "Interna (create_order, guard_profile, handle_new_user)"
+    },
+    "ruc_mod11_ok(p text, p_weights integer[])": {
+      "roles": [],
+      "por_que": "Interna, sin uso desde 20261009200000; no se borra"
+    },
+    "is_valid_billing_id(p text)": {
+      "roles": [],
+      "por_que": "Interna"
+    },
+    "try_uuid(p text)": {
+      "roles": [],
+      "por_que": "Helper de conversión; revocado en 20261010150000"
+    },
+    "try_timestamptz(p text)": {
+      "roles": [],
+      "por_que": "Helper de conversión; revocado en 20261010150000"
+    },
+    "try_int(p text)": {
+      "roles": [],
+      "por_que": "Helper de conversión; revocado en 20261010150000"
+    },
+    "try_numeric(p text)": {
+      "roles": [],
+      "por_que": "Helper de conversión; revocado en 20261010150000"
+    },
+    "receipt_path(p text)": {
+      "roles": [],
+      "por_que": "Helper del bucket; revocado en 20261010150000"
+    },
+    "is_receipt_url(p text)": {
+      "roles": ["authenticated"],
+      "por_que": "CHECK orders_receipt_url_fmt: corre con el rol que escribe (el admin); anon revocado en 20261010150000"
+    },
+    "app_storage_host()": {
+      "roles": ["authenticated"],
+      "por_que": "La llama is_receipt_url desde ese CHECK; anon revocado en 20261010150000"
+    },
+    "current_tenant_id()": {
+      "roles": ["anon", "authenticated"],
+      "por_que": "La evalúan los DEFAULT y las policies con el rol que escribe (H07, DR12)"
+    },
+    "get_public_business_profile()": {
+      "roles": ["anon", "authenticated"],
+      "por_que": "Datos públicos del negocio para la web, lista blanca de campos (H07)"
+    },
+    "update_business_profile(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Solo admin por dentro; única vía de escritura de business_profile y business_hours (H07)"
+    },
+    "update_payment_settings(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Solo admin por dentro (H07, DR11)"
+    },
+    "update_marketing_profile(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Solo admin por dentro (F-344, D87): única vía de escritura del perfil de marca; valida cada campo y, con cambios, pide el motivo y la reautenticación fuerte"
+    },
+    "save_competitor_profile(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Solo admin por dentro (D87): guarda la ficha de una cuenta de la competencia (ni propias ni archivadas ni de otro negocio); valida cada campo antes de castear y no escribe si nada cambió"
+    },
+    "marketing_text_list(p_value jsonb, p_items integer, p_min integer, p_max integer)": {
+      "roles": [],
+      "por_que": "Interna (D87): limpia una lista de textos del perfil de marca y de las fichas de la competencia; la usan update_marketing_profile y save_competitor_profile"
+    },
+    "update_payment_options(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Solo admin por dentro; exige la cuenta guardada (1.7)"
+    },
+    "validate_app_setting(p_key text, p_value jsonb)": {
+      "roles": [],
+      "por_que": "Interna: la llama set_app_setting (H07)"
+    },
+    "run_scheduled_retention(p_source text, p_contact_days integer, p_billing_years integer)": {
+      "roles": [],
+      "por_que": "Interna: la llaman el job retention-monthly de pg_cron y anonymize_old_orders (H08); desde D63 el contacto lo retira anonymize_expired_contact"
+    },
+    "anonymize_expired_contact(p_contact_days integer, p_source text)": {
+      "roles": [],
+      "por_que": "Interna (D63, F-273): la regla única del contacto vencido, cerrados o no (lo que la regla de los abandonados anula sola espera esa anulación); la llaman run_scheduled_retention y contact_retention_daily"
+    },
+    "contact_retention_daily()": {
+      "roles": [],
+      "por_que": "Interna (D64, F-274): la tarea contact-retention-daily de pg_cron; retira el contacto vencido cada día y avisa de los cobrados de días pasados sin cerrar (F-273)"
+    },
+    "get_push_config()": {
+      "roles": ["anon", "authenticated"],
+      "por_que": "6.9: el seguimiento lee si el negocio manda avisos con el teléfono bloqueado y la clave pública VAPID (solo encendido)"
+    },
+    "save_push_subscription(p jsonb)": {
+      "roles": ["anon", "authenticated"],
+      "por_que": "6.9: el teléfono se suscribe a los avisos de un pedido abierto (endpoint de un servicio de push conocido, hasta 3 por pedido, límite por conexión)"
+    },
+    "get_push_status()": {
+      "roles": ["authenticated"],
+      "por_que": "6.9: el estado de los avisos para Configuración → Avisos; solo el dueño por dentro (forbidden)"
+    },
+    "push_targets(p jsonb)": {
+      "roles": [],
+      "por_que": "Interna (6.9): las suscripciones vivas, el contacto y las claves VAPID para la Edge Function push-order; solo service_role"
+    },
+    "push_result(p jsonb)": {
+      "roles": [],
+      "por_que": "Interna (6.9): la Edge Function push-order anota cómo le fue a cada aviso; solo service_role"
+    },
+    "push_store_keys(p jsonb)": {
+      "roles": [],
+      "por_que": "Interna (6.9): guarda una sola vez el par VAPID que generó push-order (la privada en Vault); solo service_role"
+    },
+    "push_ready_for(p_tenant uuid)": {
+      "roles": [],
+      "por_que": "Interna (6.9): el interruptor, las claves y el contacto de un negocio"
+    },
+    "push_enabled_for(p_tenant uuid)": {
+      "roles": [],
+      "por_que": "Interna (6.9): si el negocio manda avisos"
+    },
+    "push_endpoint_ok(p_endpoint text)": {
+      "roles": [],
+      "por_que": "Interna (6.9): el endpoint es de un servicio de push conocido (o el simulado de la pila local)"
+    },
+    "hr_anonymize_expired()": {
+      "roles": [],
+      "por_que": "Interna (8.2, R6): anonimiza lo vencido de RRHH sin borrarlo; solo la llama run_scheduled_retention"
+    },
+    "hr_anonymized_snapshot(p jsonb)": {
+      "roles": [],
+      "por_que": "Interna (8.2): la copia de los datos de la persona sin nombres ni cédula; la usa hr_anonymize_expired"
+    },
+    "employee_on_legal_hold(p_employee uuid)": {
+      "roles": [],
+      "por_que": "Interna (8.2): si la persona tiene un documento retenido por un juicio, la conservación no la toca"
+    },
+    "get_retention_status()": {
+      "roles": ["authenticated"],
+      "por_que": "Solo admin por dentro: última corrida, cola y job (H08)"
+    },
+    "mkt_sales_by_item(p_from text, p_to text, p_filters jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Marketing (H11): solo admin por dentro; el cliente recibe {ok:false, error:'forbidden'}"
+    },
+    "mkt_sales_heatmap(p_from text, p_to text, p_filters jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Marketing (H11): solo admin por dentro"
+    },
+    "mkt_weekday_patterns(p_from text, p_to text, p_filters jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Marketing (H11): solo admin por dentro"
+    },
+    "mkt_item_affinity(p_from text, p_to text, p_filters jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Marketing (H11): solo admin por dentro"
+    },
+    "mkt_prep_suggestion(p_date text)": {
+      "roles": ["authenticated"],
+      "por_que": "Marketing (H11): sugerencia de preparación; solo admin por dentro"
+    },
+    "delivery_zone_for(p_lat numeric, p_lng numeric)": {
+      "roles": ["anon", "authenticated"],
+      "por_que": "Mapa del checkout (H15a/H15b): zona, distancia y tarifa (DR22) de un punto; detrás de module_mapa y con límite por IP. Desde 6.1 (22-oct), medidas desde el local más cercano, que nombra si hay más de uno"
+    },
+    "set_branch_location(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "6.1 (22-oct): el dueño marca o quita el punto de un local en el mapa (de ahí sale el local más cercano a un domicilio); el resto recibe forbidden"
+    },
+    "default_branch_id()": {
+      "roles": [],
+      "por_que": "Interna (G02): sucursal predeterminada; la llama create_order"
+    },
+    "save_legal_entity(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Gerencia → Sucursales (G02): entidad legal; solo admin por dentro; desde 2.5 cambiar el régimen pide motivo y reautenticación fuerte (recent_strong_auth)"
+    },
+    "create_org_unit_kind(p_name text)": {
+      "roles": ["authenticated"],
+      "por_que": "Gerencia → Sucursales (G02): nivel nuevo del árbol (R30); solo admin"
+    },
+    "save_org_unit(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Gerencia → Sucursales (G02): nodo del árbol; solo admin y con module_sucursales"
+    },
+    "delete_org_unit(p_id uuid)": {
+      "roles": ["authenticated"],
+      "por_que": "Gerencia → Sucursales (G02): borra un nodo vacío; solo admin"
+    },
+    "save_branch(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Gerencia → Sucursales (G02): sucursal; la principal no se cierra; solo admin"
+    },
+    "save_cash_register(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Gerencia → Sucursales (G02): cajas; la web no se desactiva; solo admin"
+    },
+    "delete_cash_register(p_id uuid)": {
+      "roles": ["authenticated"],
+      "por_que": "Gerencia → Sucursales (G02b): borra una caja sin turnos, puntos de emisión ni asientos; nunca la web ni la única activa; solo admin"
+    },
+    "move_org_unit(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Gerencia → Sucursales (G02b): mueve un nivel del árbol; solo admin y con module_sucursales"
+    },
+    "move_branch(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Gerencia → Sucursales (G02b): cuelga una sucursal de un nivel; solo admin y con module_sucursales"
+    },
+    "save_branch_permit(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Gerencia → Sucursales (G02): permisos de funcionamiento; solo admin"
+    },
+    "delete_branch_permit(p_id uuid)": {
+      "roles": ["authenticated"],
+      "por_que": "Gerencia → Sucursales (G02): borra un permiso; solo admin"
+    },
+    "has_permission(p_key text, p_branch uuid)": {
+      "roles": ["authenticated"],
+      "por_que": "Permisos (G03): la usan policies y funciones; responde solo por la sesión"
+    },
+    "permission_branches(p_key text)": {
+      "roles": ["authenticated"],
+      "por_que": "Permisos (G03): sucursales donde la sesión tiene un permiso; la usan las policies de pedidos"
+    },
+    "orders_day_start(p_at timestamp with time zone)": {
+      "roles": ["authenticated"],
+      "por_que": "2.3: el inicio del día de Órdenes que contiene una hora (00:00 de Quito; el día cambia a las 06:00); la usa order_visible_without_history, que las policies de pedidos evalúan con el rol que consulta. Solo calcula una hora, sin datos"
+    },
+    "order_visible_without_history(o orders)": {
+      "roles": ["authenticated"],
+      "por_que": "2.3: la regla «hoy, abierto o reserva que viene» del personal sin orders.history; la evalúan las policies de pedidos con el rol que consulta y Panel → Órdenes la pide como columna calculada. Solo responde por la fila que recibe"
+    },
+    "my_permissions()": {
+      "roles": ["authenticated"],
+      "por_que": "Permisos (G03): lo que la sesión puede hacer, para armar el menú del panel"
+    },
+    "bump_panel_access(p_user uuid)": {
+      "roles": [],
+      "por_que": "Interna (G03b): sube el contador de la señal de acceso de una persona; la llaman los disparadores"
+    },
+    "staff_permission_ok()": {
+      "roles": [],
+      "por_que": "Interna (G03): cuenta del personal y MFA si se exige"
+    },
+    "holds_all_permissions(p_keys text[])": {
+      "roles": [],
+      "por_que": "Interna (G03): nadie da permisos que no tiene"
+    },
+    "audit_log_can_view()": {
+      "roles": [],
+      "por_que": "Interna (G03): dueño o audit.view para la bitácora"
+    },
+    "audit_action_area(p_action text)": {
+      "roles": [],
+      "por_que": "Interna (B9.3): el área de una fila de la bitácora según su acción"
+    },
+    "audit_areas_for_me()": {
+      "roles": [],
+      "por_que": "Interna (B9.3): las áreas de la bitácora que abren los permisos de quien llama"
+    },
+    "operational_permission_keys()": {
+      "roles": [],
+      "por_que": "Interna (F-153): los permisos de la operación diaria (los roles operativos)"
+    },
+    "credit_note_fits(p_note uuid)": {
+      "roles": [],
+      "por_que": "Interna (F-163): si una nota de crédito cabe en lo facturado con las demás que siguen en pie"
+    },
+    "reissue_invoice(p_invoice uuid, p_reason text)": {
+      "roles": ["authenticated"],
+      "por_que": "F-166: emitir de nuevo una factura de producción devuelta o no autorizada; el dueño o quien envía facturas, con motivo"
+    },
+    "xml_safe_text(p text)": {
+      "roles": [],
+      "por_que": "Interna (F-166): el texto del comprador y de las líneas en una sola línea y sin lo que el XML del SRI no admite"
+    },
+    "receipt_visible_to_staff(p_name text)": {
+      "roles": ["authenticated"],
+      "por_que": "F-160: la llama la policy de Storage de los comprobantes con los permisos de quien consulta (solo dice si ese archivo es de un pedido o una reserva de su sucursal)"
+    },
+    "staff_member_in_scope(p_user uuid, p_pending jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "F-158: la llama la policy de staff_members con los permisos de quien consulta (solo dice si esa cuenta está en su alcance)"
+    },
+    "staff_roles_all_operational(p_user uuid)": {
+      "roles": [],
+      "por_que": "Interna (F-153): si todos los roles vigentes o futuros de una persona son operativos"
+    },
+    "staff_can_reset(p_user uuid)": {
+      "roles": ["authenticated"],
+      "por_que": "G04: quién restablece a quién (contabilidad solo a encargados de caja); desde F-156 la llama la policy de staff_members con los permisos de quien consulta"
+    },
+    "staff_account_authorize(p_action text, p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Cuentas del personal (G04): la llama la Edge Function con el JWT de quien pide; valida el permiso por dentro"
+    },
+    "staff_account_complete(p_action text, p_member uuid, p_user uuid, p_actor uuid)": {
+      "roles": [],
+      "por_que": "Interna (G04): cierra la acción después de Auth; solo la ejecuta service_role (la Edge Function con la clave secreta)"
+    },
+    "save_staff_member(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Ficha del personal (G04): staff.manage por dentro"
+    },
+    "cash_expected(p_session uuid)": {
+      "roles": [],
+      "por_que": "Interna (G05): el efectivo esperado del turno; nunca se muestra antes del conteo"
+    },
+    "cash_setting(p_key text, p_default numeric)": {
+      "roles": [],
+      "por_que": "Interna (G05): montos de la caja de app_settings"
+    },
+    "cash_open_tabs(p_session uuid)": {
+      "roles": [],
+      "por_que": "Interna (G05): cuántos pedidos del turno siguen sin cobrar; desde D93 (F-259) no bloquea el cierre: es el aviso de la pantalla y del cierre"
+    },
+    "cash_open_tab_ids(p_session uuid)": {
+      "roles": [],
+      "por_que": "Interna (D93, F-259): los pedidos sin cobrar del turno que pasan al siguiente; la usan cash_open_tabs y cash_close"
+    },
+    "cash_close(p_session uuid, p_counted numeric, p_forced boolean)": {
+      "roles": [],
+      "por_que": "Interna (G05; P4b v2): cierra el turno bloqueándolo antes de calcular el esperado (F-16c), y no cierra dos veces; desde D93 dice y anota los pedidos sin cobrar que pasan al turno siguiente"
+    },
+    "open_cash_session(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Turnos de caja (G05): cash.operate en la sucursal por dentro"
+    },
+    "register_cash_movement(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Turnos de caja (G05): solo en el turno propio abierto; desde la revisión de P4b no acepta «refund» (una devolución sale de un pedido, en dos pasos)"
+    },
+    "decide_cash_movement(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Turnos de caja (G05): autoriza otra persona con cash.grant_temporary"
+    },
+    "submit_cash_count(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Turnos de caja (G05): conteo ciego del turno propio; desde D93 (F-259) cierra con pedidos sin cobrar, que pasan al turno siguiente"
+    },
+    "close_cash_session(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Turnos de caja (G05): cierre forzado por otra persona con cash.grant_temporary"
+    },
+    "review_cash_session(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Turnos de caja (G05): finance.view por dentro"
+    },
+    "cash_voids_report(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Alertas de caja (G05b): finance.view por dentro; anulaciones en efectivo, por persona y alertas"
+    },
+    "review_cash_alert(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Alertas de caja (G05b): finance.view por dentro; nadie revisa su propia alerta salvo el dueño"
+    },
+    "cash_voids(p_since timestamp with time zone)": {
+      "roles": [],
+      "por_que": "Interna (G05b): las anulaciones en efectivo desde una fecha"
+    },
+    "cash_alert_check(p_person uuid, p_kind text)": {
+      "roles": [],
+      "por_que": "Interna (G05b): abre o actualiza la alerta de una persona; la llaman los triggers"
+    },
+    "my_order_branches()": {
+      "roles": ["authenticated"],
+      "por_que": "D116: las sucursales donde la sesión registra pedidos (orders.create; el dueño, todas las abiertas) y las del historial de Gerencia → Órdenes (las que deja leer order_history); el cliente recibe forbidden"
+    },
+    "branch_invoicing_gap(p_branch uuid, p_entity uuid, p_web boolean)": {
+      "roles": [],
+      "por_que": "Interna (D116): lo que le falta a una sucursal para facturar con Facturación encendida; la usa save_branch"
+    },
+    "payroll_month_branches(p_tenant uuid, p_from date, p_to date)": {
+      "roles": [],
+      "por_que": "Interna (D116): las sucursales donde estuvo el personal en el mes, con su historia; la usa calculate_payroll"
+    },
+    "my_cash_context()": {
+      "roles": ["authenticated"],
+      "por_que": "Turnos de caja (G05): lo de la sesión, sin el esperado"
+    },
+    "cash_sessions_overview()": {
+      "roles": ["authenticated"],
+      "por_que": "Turnos de caja (G05): finance.view o cash.grant_temporary por dentro"
+    },
+    "temporary_grants_overview()": {
+      "roles": ["authenticated"],
+      "por_que": "Permisos temporales (G03/G05): cash.grant_temporary por dentro"
+    },
+    "sri_access_key_check_digit(p_digits text)": {
+      "roles": [],
+      "por_que": "Interna (H25): módulo 11 de la clave de acceso"
+    },
+    "sri_tax_rate(p_category text, p_date date, p_regime text, p_tourism boolean)": {
+      "roles": [],
+      "por_que": "Interna (H25): tarifa de IVA por fecha y categoría"
+    },
+    "sri_rimpe_legend(p_regime text)": {
+      "roles": [],
+      "por_que": "Interna (H25): leyenda RIMPE según el régimen"
+    },
+    "save_sri_issuer(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Facturación (H25): solo el dueño, por dentro; desde 2.5 cambiar el catastro turístico o su licencia pide motivo y reautenticación fuerte (recent_strong_auth)"
+    },
+    "save_sri_establishment(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Facturación (H25): solo el dueño, por dentro"
+    },
+    "save_sri_emission_point(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Facturación (H25): solo el dueño; código y secuencial fijos tras emitir"
+    },
+    "save_tax_rate_period(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Facturación (H25): solo el dueño, por dentro; desde 2.5 con motivo y reautenticación fuerte (recent_strong_auth)"
+    },
+    "save_menu_item_tax(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Facturación (H25): código SRI y categoría de IVA; solo el dueño; desde 2.5 cambiar la categoría pide motivo y reautenticación fuerte (recent_strong_auth), y es la única puerta a la columna (trigger guard_menu_item_tax)"
+    },
+    "prepare_invoice(p_order uuid)": {
+      "roles": ["authenticated"],
+      "por_que": "Facturación (H25): el dueño, la factura automática del cobro (ojo.invoice_auto) y, desde 3.1, quien tiene «enviar facturas» sin cobrar ni caja (invoice_send_allowed); numera sin huecos y arma la clave"
+    },
+    "delete_test_invoice(p_id uuid)": {
+      "roles": ["authenticated"],
+      "por_que": "Facturación (H25): solo el dueño y solo del ambiente de pruebas"
+    },
+    "sri_certificate_authorize(p_legal_entity uuid)": {
+      "roles": ["authenticated"],
+      "por_que": "Firma del SRI (H25): la llama la Edge Function con el JWT; solo el dueño"
+    },
+    "store_signing_certificate(p_legal_entity uuid, p_p12_base64 text, p_password text, p_meta jsonb, p_actor uuid)": {
+      "roles": [],
+      "por_que": "Interna (H25): guarda la firma en Vault; solo service_role (Edge Function)"
+    },
+    "signing_certificate_for(p_legal_entity uuid)": {
+      "roles": [],
+      "por_que": "Interna (H25/H26): lee la firma de Vault; solo service_role (firmador)"
+    },
+    "remove_signing_certificate(p_legal_entity uuid, p_reason text)": {
+      "roles": ["authenticated"],
+      "por_que": "Firma del SRI (H25): solo el dueño; borra los secretos de Vault; desde F-164 pide la reautenticación fuerte y el motivo"
+    },
+    "sri_retry_delay(p_attempt integer)": {
+      "roles": [],
+      "por_que": "Interna (H26): espera creciente entre intentos; desde 3.1 con tope de 15 minutos"
+    },
+    "sri_send_authorize(p_invoice uuid)": {
+      "roles": ["authenticated"],
+      "por_que": "SRI (H26): la llama la Edge Function con el JWT; desde 3.1 envía el dueño o quien tiene «enviar facturas» sin cobrar ni caja (invoice_send_allowed)"
+    },
+    "sri_queue_authorize()": {
+      "roles": ["authenticated"],
+      "por_que": "SRI (3.1): la llama la Edge Function con el JWT para la cola y «enviar todo lo pendiente»; el dueño o quien tiene «enviar facturas» sin cobrar ni caja; el cliente recibe forbidden"
+    },
+    "sri_claim_invoices(p_limit integer, p_ids uuid[], p_force boolean)": {
+      "roles": [],
+      "por_que": "Interna (3.1): la reserva de la cola con for update skip locked; solo service_role (firmador)"
+    },
+    "sri_dispatch_now(p_invoice uuid)": {
+      "roles": [],
+      "por_que": "Interna (3.1): el envío inmediato al cobrar, una petición de pg_net por transacción con el id de la factura del cobro (va primero en la cola); la llama orders_auto_invoice"
+    },
+    "invoice_send_allowed()": {
+      "roles": [],
+      "por_que": "Interna (3.1): separación de funciones; el dueño, o invoices.send sin payments.confirm ni cash.operate en ninguna sucursal"
+    },
+    "invoice_send_denied()": {
+      "roles": [],
+      "por_que": "Interna (3.1): la respuesta única {ok:false, error:forbidden, message} cuando no se puede enviar al SRI"
+    },
+    "jobs_post(p_function text, p_body jsonb)": {
+      "roles": [],
+      "por_que": "Interna (3.1): la petición de pg_net con la URL y el token de Vault; la usan jobs_dispatch y sri_dispatch_now"
+    },
+    "invoice_for_signing(p_invoice uuid)": {
+      "roles": [],
+      "por_que": "Interna (H26): datos del XML; solo service_role (firmador)"
+    },
+    "record_invoice_result(p_invoice uuid, p jsonb)": {
+      "roles": [],
+      "por_que": "Interna (H26): resultado de cada paso; solo service_role (firmador); desde 3.1 monotónica, con origen, actor, sent_at y rejected_at, y libera la reserva"
+    },
+    "sri_due_invoices(p_limit integer)": {
+      "roles": [],
+      "por_que": "Interna (H26): la cola (desde 3.1, sin lo reservado); solo service_role y el despertador"
+    },
+    "delete_tax_rate_period(p_id uuid, p_reason text)": {
+      "roles": ["authenticated"],
+      "por_que": "Facturación (H26): solo el dueño y solo decretos del catastro; desde 2.5 con motivo y reautenticación fuerte (recent_strong_auth)"
+    },
+    "jobs_token_ok(p_token text)": {
+      "roles": [],
+      "por_que": "Interna (H26): token del despertador en Vault; solo service_role"
+    },
+    "jobs_dispatch(p_function text)": {
+      "roles": [],
+      "por_que": "Interna (H26): la llama pg_cron; despierta una Edge Function con pg_net (desde 3.1, por jobs_post)"
+    },
+    "receipts_pending(p_limit integer)": {
+      "roles": [],
+      "por_que": "Interna (H26/H08): comprobantes por borrar; solo service_role. F-174: antes encola las capturas sin usar"
+    },
+    "request_reservation_refund(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "B11.5: quien cobra pide devolver todo el anticipo de una reserva (efectivo de su turno o transferencia), con motivo y la política de las 48 horas; el cliente recibe forbidden"
+    },
+    "decide_reservation_refund(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "B11.5: otra persona con payments.refund (o el dueño), con su contraseña, autoriza o rechaza la devolución del anticipo; autorizada, cancela la reserva"
+    },
+    "close_no_show_reservation(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "B11.5 (F-162): pasada la hora, quien autoriza devoluciones (o el dueño) cierra la reserva como «No llegó» y retiene el anticipo, con su contraseña"
+    },
+    "reservation_advance_net(p_reservation uuid)": {
+      "roles": [],
+      "por_que": "Interna (B11.5): el anticipo de una reserva, verificado menos devuelto"
+    },
+    "reservation_money_blocker(p_reservation uuid)": {
+      "roles": [],
+      "por_que": "Interna (B11.5, F-189): lo que impide devolver el anticipo o cerrar como «No llegó» (una cuenta sin cobrar que la cocina empezó, una transferencia por verificar)"
+    },
+    "reservation_advance_unused(p_reservation uuid)": {
+      "roles": [],
+      "por_que": "Interna (F-189): el anticipo que queda por devolver o retener (lo verificado menos lo devuelto y lo retenido, menos lo que pagó de las cuentas cobradas)"
+    },
+    "reservation_lock_accounts(p_reservation uuid)": {
+      "roles": [],
+      "por_que": "Interna (F-196): bloquea las cuentas de una reserva en orden, después de la reserva, antes de mirarlas"
+    },
+    "reservation_refund_policy(p_res reservations, p_code text)": {
+      "roles": [],
+      "por_que": "Interna (F-191): la política del anticipo (Q-B11.3): null si se puede devolver con ese motivo; si no, el mensaje"
+    },
+    "reservation_cancel_accounts(p_reservation uuid, p_code text, p_note text)": {
+      "roles": [],
+      "por_que": "Interna (B11.5): cancela las cuentas de una reserva con un motivo; la usan decide_reservation_refund y close_no_show_reservation"
+    },
+    "reservations_closeout_daily()": {
+      "roles": [],
+      "por_que": "Interna (F-162): la tarea diaria de las reservas de días pasados; la llama pg_cron"
+    },
+    "acct_reservation_refund_target(p_request uuid)": {
+      "roles": [],
+      "por_que": "Interna (B11.5): el asiento de la devolución del anticipo"
+    },
+    "acct_reservation_retained_target(p_reservation uuid)": {
+      "roles": [],
+      "por_que": "Interna (B11.5): el asiento del anticipo retenido («No llegó»)"
+    },
+    "rate_limit_key(p text)": {
+      "roles": [],
+      "por_que": "Interna (F-184): el HMAC de la clave de un tope de intentos (teléfono, IP), con la llave de Vault; la usa rate_limit_hit"
+    },
+    "audit_redact_free_text(p_target_type text, p_ids text[])": {
+      "roles": [],
+      "por_que": "Interna (F-183): tacha el texto libre de la bitácora de pedidos o reservas anonimizados; la llama run_scheduled_retention"
+    },
+    "invoice_orphan_files(p_limit integer)": {
+      "roles": [],
+      "por_que": "Interna (F-182): los archivos de facturas de prueba cuya factura ya no existe; solo service_role (la limpieza diaria)"
+    },
+    "receipts_enqueue_orphans()": {
+      "roles": [],
+      "por_que": "Interna (F-174): encola las capturas de más de 24 horas que nadie usa; la llama receipts_pending"
+    },
+    "receipts_mark_removed(p_ids bigint[])": {
+      "roles": [],
+      "por_que": "Interna (H26/H08): marca comprobantes borrados; solo service_role"
+    },
+    "mark_receipts_removed(p_ids bigint[])": {
+      "roles": ["authenticated"],
+      "por_que": "F-373: Datos personales marca como borrados los comprobantes que el dueño quitó del bucket; por dentro solo el dueño (is_admin), de 1 a 200, con bitácora (data.receipts_removed)"
+    },
+    "add_billing_to_order(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Facturación (H27): datos de factura de un pedido del negocio; desde 3.2 el dueño o quien envía al SRI (invoice_send_allowed), para emitir una venta sin comprobante"
+    },
+    "billing_buyer_lookup(p_id text)": {
+      "roles": ["authenticated"],
+      "por_que": "Cobrar (28-oct): los datos de la última factura cobrada de una cédula o RUC exactos del negocio; solo quien cobra (payments.confirm), mientras la facturación se conserva por ley (D64, 30-oct: aunque el contacto ya se haya retirado) y, si no facturó aquí, el nombre y el correo de la cuenta de cliente con esa identificación; con tope por persona y bitácora con el origen y la identificación enmascarada"
+    },
+    "enable_sri_production(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Facturación (H27): solo el dueño y con la lista de control completa"
+    },
+    "invoices_expired(p_limit integer)": {
+      "roles": [],
+      "por_que": "Interna (H27; D101): facturas vencidas, las de producción a los 7 años y las de pruebas al plazo del contacto; solo service_role"
+    },
+    "purge_invoice(p_invoice uuid)": {
+      "roles": [],
+      "por_que": "Interna (H27; D101): purga una factura vencida, de producción o de pruebas; solo service_role"
+    },
+    "invoice_test_keep_until(p_issue date)": {
+      "roles": [],
+      "por_que": "Interna (D101, F-372): hasta cuándo se guarda una factura de pruebas (su emisión más el plazo del contacto); la usan el trigger de las facturas y el relleno de la migración"
+    },
+    "issue_credit_note(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Notas de crédito (H27): factura autorizada, no a consumidor final, con motivo; desde 3.2 el dueño o quien envía al SRI, y sale al SRI en el acto"
+    },
+    "dismiss_credit_note_request(p_id uuid)": {
+      "roles": ["authenticated"],
+      "por_que": "Notas de crédito (H27): descarta una solicitud abierta; desde 3.2 el dueño o quien envía al SRI"
+    },
+    "invoice_urgency(p_kind text, p_status text, p_since timestamp with time zone, p_now timestamp with time zone)": {
+      "roles": [],
+      "por_que": "Interna (3.2): la urgencia de una fila de Gerencia → Facturación; la usa invoices_list"
+    },
+    "invoices_list(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "3.2: Gerencia → Facturación por grupo, con filtros y conteos; el dueño, invoices.view o quien puede enviar al SRI (forbidden a los demás, también a la caja)"
+    },
+    "order_invoice_badge(o orders)": {
+      "roles": ["authenticated"],
+      "por_que": "3.2: la etiqueta de la factura en la tarjeta del pedido (número y estado, sin datos del comprador), como columna calculada para el personal que ve el pedido; sola, un uuid no se adivina (como track_orders_v2) y se limita al negocio de quien llama"
+    },
+    "dismiss_uninvoiced_sale(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "3.2: descarta con motivo una venta cobrada sin comprobante; el dueño o quien envía al SRI"
+    },
+    "cancel_order(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "3.5 (P4, R35; P4b): cancela sin cobro antes de la preparación con motivo y la contraseña de quien autoriza (todos, orders.update_status); un cobrado responde refund_request_required (va en dos pasos); el cliente recibe forbidden"
+    },
+    "void_order(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "3.5 (P4, R35; P4b): anula sin cobro desde la preparación con motivo, orders.adjust y la contraseña; lo usado va a merma; un cobrado responde R1 o refund_request_required; desde D61, «Error al registrar el pedido» solo el dueño y sin merma; el cliente recibe forbidden"
+    },
+    "request_refund(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "P4b (R2, R3): la caja pide con su sesión la devolución de un pedido cobrado (antes de la cocina; después, solo si la falla es nuestra o está duplicado, R1); el cliente recibe forbidden"
+    },
+    "decide_refund(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "P4b/P4c (R3, F-30): un gerente autoriza o rechaza con su contraseña lo pedido (devolución o revertir el cobro); nadie decide lo que pidió, salvo el dueño; el cliente recibe forbidden"
+    },
+    "purge_cron_history()": {
+      "roles": [],
+      "por_que": "Interna (B9.1): borra de cron.job_run_details las corridas de más de 30 días, salvo la última de cada tarea; la corre la tarea cron-history-weekly (pg_cron)"
+    },
+    "refund_requests_expire()": {
+      "roles": [],
+      "por_que": "Interna (B9.1, F-35): las devoluciones pendientes de más de 72 horas pasan a vencida y su pedido se libera; la corre la tarea refund-expiry (pg_cron)"
+    },
+    "request_revert(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "P4c (F-30): la caja pide con su sesión revertir el cobro de un pedido sin factura; lo autoriza otra persona con decide_refund (tipo revert); el cliente recibe forbidden"
+    },
+    "request_payment_fix(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "D100 (F-256): la caja pide con su sesión corregir la forma de pago de un pedido cobrado, con o sin factura; lo autoriza otra persona con decide_refund (tipo payment_fix); el cliente recibe forbidden"
+    },
+    "order_payment_fix_case(o orders)": {
+      "roles": [],
+      "por_que": "Interna (D100): en qué caso está la factura de venta de un pedido para corregir su forma de pago; la usan request_payment_fix y order_payment_fix_apply"
+    },
+    "order_payment_fix_apply(o orders, r refund_requests)": {
+      "roles": [],
+      "por_que": "Interna (D100): hace la corrección de la forma de pago según el caso de la factura; la llama decide_refund"
+    },
+    "sri_payment_code(p_order uuid, p_method text, p_card_code text)": {
+      "roles": [],
+      "por_que": "Interna (D100): el código del SRI de la forma de pago; la usan prepare_invoice y la corrección de la forma de pago"
+    },
+    "sri_invoice_payments(p_order uuid, p_payment text, p_total numeric, p_card_code text)": {
+      "roles": [],
+      "por_que": "Interna (D100, 6.1 B): las formas de pago de la factura con el anticipo de la reserva; la usan prepare_invoice y la corrección de la forma de pago"
+    },
+    "order_can_undo(o orders)": {
+      "roles": ["authenticated"],
+      "por_que": "P4c: si un cancelado todavía se puede reactivar (los primeros 30 minutos), como columna calculada para la tarjeta; solo para el personal"
+    },
+    "set_expense_category(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "F-214: quien administra los gastos (o el dueño; el hogar, solo él) cambia el rubro de un gasto fijo; el resto recibe forbidden"
+    },
+    "finance_payroll_estimate()": {
+      "roles": ["authenticated"],
+      "por_que": "F-212: el costo del empleador de la última nómina aprobada o cerrada, para la meta del mes del Resumen; con finance_guard (quien ve las finanzas)"
+    },
+    "advance_unused(r reservations)": {
+      "roles": ["authenticated"],
+      "por_que": "F-189: el anticipo que le queda a una reserva para devolver o retener, como columna calculada de su ficha; mira la reserva por su id y responde null a quien no cobra ni autoriza en su sucursal"
+    },
+    "order_delivered_paid(o orders)": {
+      "roles": ["authenticated"],
+      "por_que": "F-93 (Q-B6.10): si un pedido está cobrado y pasó por «Entregado» (ya no se devuelve ni se anula), como columna calculada para que la tarjeta no ofrezca «Cancelar pedido»; solo para el personal (el público recibe false)"
+    },
+    "order_accepts_items(o orders)": {
+      "roles": ["authenticated"],
+      "por_que": "F-247: si la orden admite más platos (order_items_blocker) y quien mira es el dueño o tiene orders.create en su sucursal, de su negocio, como columna calculada para «Agregar platos» de la tarjeta; el público y los clientes reciben false"
+    },
+    "order_items_blocker(o orders)": {
+      "roles": [],
+      "por_que": "Interna (F-247): por qué una orden no admite más platos (su mensaje) o null; la usan append_order_items, create_order (con ojo.append_order) y order_accepts_items"
+    },
+    "attach_order_receipt(p jsonb)": {
+      "roles": ["anon", "authenticated"],
+      "por_que": "6.4 (B6.1): liga la captura de la transferencia subida después; la llave es el id del pedido (como track_orders_v2), el archivo debe existir en el bucket, ser de la última hora y no estar en otro pedido; no pisa una captura ni lo cobrado; 5 intentos por hora por pedido y 10 por minuto por conexión"
+    },
+    "order_receipt_missing(o orders)": {
+      "roles": ["authenticated"],
+      "por_que": "6.4: a la transferencia de la web le falta su captura (la regla con la que order_status_guard no deja empezar la cocina), como columna calculada para la tarjeta del panel; la fila ya la filtra la RLS de orders; el público no la ve"
+    },
+    "order_receipt_deadline(o orders)": {
+      "roles": [],
+      "por_que": "Interna (6.4, F-83): el plazo efectivo de la captura de un pedido (el suyo y, si se reactivó, otro desde ese cambio); la usan cancel_expired_unpaid y track_orders_v2"
+    },
+    "reservation_receipt_deadline(p_reservation uuid)": {
+      "roles": [],
+      "por_que": "Interna (6.4, F-82): el plazo efectivo de la captura del anticipo de una reserva (el suyo y, tras un rechazo, otro desde el rechazo); la usan cancel_expired_unpaid y track_orders_v2"
+    },
+    "reservation_advance_expected(p_reservation uuid)": {
+      "roles": [],
+      "por_que": "Interna (6.4, F-84): el anticipo de una reserva según su plan; la usan attach_order_receipt y track_orders_v2"
+    },
+    "allergens_in_account_enabled()": {
+      "roles": [],
+      "por_que": "Interna (6.5, B6.3): si se recuerdan las alergias en la cuenta (el interruptor, apagado hasta la política nueva)"
+    },
+    "get_my_allergens()": {
+      "roles": ["authenticated"],
+      "por_que": "6.5 (B6.3): las alergias guardadas en la propia cuenta; feature_off con el interruptor apagado"
+    },
+    "save_my_allergens(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "6.5 (B6.3): guarda las alergias de la propia cuenta con la autorización expresa (dato de salud); feature_off apagado"
+    },
+    "forget_my_allergens()": {
+      "roles": ["authenticated"],
+      "por_que": "6.5 (B6.3): revoca: borra en el acto las alergias guardadas en la propia cuenta, también apagado"
+    },
+    "reopen_order(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "F-46 (B6.6): vuelve a la cocina un pedido entregado, listo o en camino con un motivo de la lista; la base exige orders.update_status en la sucursal o ser el dueño (el cliente recibe forbidden); desde D94 (F-268) un domicilio en camino o entregado no vuelve"
+    },
+    "reservation_defer_stock(p_order uuid)": {
+      "roles": [],
+      "por_que": "Interna (revisión de B6.7, F-100): pasa la cuenta sin empezar de una reserva a descontar su stock el día de la reserva (devuelve lo ya descontado); la usan move_reservation_item y merge_reservation_accounts"
+    },
+    "reschedule_reservation(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "B6.7: cambia la fecha de una reserva abierta que la cocina no empezó; la base exige orders.create en la sucursal o ser el dueño (el cliente recibe forbidden)"
+    },
+    "cancel_reservation_account(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "B6.7: cancela una cuenta de una reserva con motivo y la contraseña de quien autoriza (R35); reparte su parte del anticipo en las otras cuentas; orders.update_status en la sucursal o el dueño"
+    },
+    "merge_reservation_accounts(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "B6.7: junta dos cuentas sin cobrar de una reserva en la misma etapa de cocina, con lo que pagó el anticipo; orders.create en la sucursal o el dueño"
+    },
+    "close_not_picked_up(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "B6.6 (R1): cierra como «No retirado» un pedido para llevar pagado; la base exige orders.update_status en la sucursal o ser el dueño (el cliente recibe forbidden)"
+    },
+    "receipt_deadline_hours(p_kind text)": {
+      "roles": [],
+      "por_que": "Interna (6.4): las horas para subir la captura (Configuración → Datos); la usan create_order y create_reservation"
+    },
+    "receipt_claim(p_url text)": {
+      "roles": [],
+      "por_que": "Interna (F-85): el archivo de la captura existe en payment-receipts y es de la última hora, y toma su candado; la usan attach_order_receipt, create_order y create_reservation"
+    },
+    "receipt_in_use(p_url text)": {
+      "roles": [],
+      "por_que": "Interna (F-85): la captura ya está en un pedido o en un pago de reserva; la usan attach_order_receipt, create_order y create_reservation"
+    },
+    "order_refund_request(o orders)": {
+      "roles": ["authenticated"],
+      "por_que": "P4b: la devolución pedida y pendiente de un pedido (sin montos) como columna calculada, solo para el personal; sola, un uuid no se adivina"
+    },
+    "order_kitchen_started(p_order orders)": {
+      "roles": [],
+      "por_que": "Interna (P4b): si la cocina empezó alguna vez, por el estado o el historial (F-06)"
+    },
+    "menu_variant_key(p_menu_item uuid, p_ref text, p_label text)": {
+      "roles": [],
+      "por_que": "Interna (F-133): la clave de la variante de un plato por su clave o su etiqueta; la usan create_order, order_line_stock_needs y finance_dish_margin"
+    },
+    "recipe_lines_for(p_menu_item uuid, p_variant_key text, p_combo boolean)": {
+      "roles": [],
+      "por_que": "Interna (F-133): la receta de una línea (la de su variante o la del plato, y la del combo); la usan create_order, order_line_stock_needs, add_courtesy_item y finance_dish_margin"
+    },
+    "menu_portions_available()": {
+      "roles": ["authenticated"],
+      "por_que": "Platos agotados al elegir (28-oct): las porciones que alcanzan de cada plato con receta, para «Nueva orden» del panel; forbidden a quien no es el dueño ni tiene orders.create (el control de create_order); anon sin EXECUTE"
+    },
+    "menu_portions_compute()": {
+      "roles": [],
+      "por_que": "Interna (F-244 web; D117): las porciones con el total del negocio; llama a menu_portions_compute(p_branch) con null"
+    },
+    "menu_portions_compute(p_branch uuid)": {
+      "roles": [],
+      "por_que": "Interna (F-244 web; D117): las porciones por opción (plato, variante, combo) con la regla de create_order y el stock de una sucursal (sin ella, el total); la leen menu_portions_map y menu_sold_out_ids"
+    },
+    "menu_sold_out_ids(p_branch uuid)": {
+      "roles": [],
+      "por_que": "Interna (D117): los platos agotados con el stock de una sucursal; la usa menu_sold_out"
+    },
+    "menu_portions_map(p_branch uuid)": {
+      "roles": [],
+      "por_que": "Interna (D117): las porciones de una sucursal con la forma de menu_portions_available; la usa menu_portions_available"
+    },
+    "menu_sold_out()": {
+      "roles": ["anon", "authenticated"],
+      "por_que": "F-244 web: qué platos de la carta pública están agotados (solo ids, sin cantidades), con la regla de menu_portions_compute; tope de 60 por minuto por IP para el público"
+    },
+    "order_was_delivered(p_order orders)": {
+      "roles": [],
+      "por_que": "Interna (P4b): si el pedido se entregó alguna vez, por el estado o el historial"
+    },
+    "order_void_waste(p_order orders, p_code text)": {
+      "roles": [],
+      "por_que": "Interna (P4b): lo que la cocina usó vuelve y sale como merma, insumo por insumo; desde D61, con «Error al registrar el pedido» vuelve sin merma; la usan void_order y decide_refund"
+    },
+    "order_refund_execute(p_order orders, p_request refund_requests)": {
+      "roles": [],
+      "por_que": "Interna (P4b): la devolución autorizada (order_refunds) y, con el turno del cobro cerrado, el refund en el turno de quien pidió; la usa decide_refund"
+    },
+    "correct_order_item(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "P5 (3.5 d, R35): rehace unidades de un plato desde la preparación con motivo, orders.adjust y la contraseña de quien autoriza; lo que se vuelve a usar va a merma; el cliente recibe forbidden"
+    },
+    "add_courtesy_item(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "P5 (3.5 e, R35): agrega una cortesía a 0 desde la preparación con motivo, orders.adjust y la contraseña; sus insumos salen como cortesia; el cliente recibe forbidden"
+    },
+    "order_line_stock_needs(p_line uuid, p_qty integer)": {
+      "roles": [],
+      "por_que": "Interna (P5): lo que usan unas unidades de una línea (receta y cambios de H28); la usa correct_order_item"
+    },
+    "order_take_stock(p_order uuid, p_kind text, p_needs jsonb, p_reason text)": {
+      "roles": [],
+      "por_que": "Interna (P5): saca del inventario la merma o la cortesía de un pedido, con bloqueo en orden de id; la usan correct_order_item y add_courtesy_item"
+    },
+    "request_item_removal(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "P6a (3.5 f, R1 a R3): la caja pide con su sesión quitar unidades de un plato de un pedido cobrado y devolver su precio; lo autoriza otra persona con decide_refund (tipo removal); el cliente recibe forbidden"
+    },
+    "remove_unpaid_item(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "D62 (F-254): de un paso, con la contraseña de quien autoriza, sale un plato de una orden sin cobrar que admite platos (order_items_blocker): registrado por error, sin merma (con la cocina empezada, solo el dueño), o «Salió otro plato», a merma (el dueño u orders.adjust); bajan subtotal, servicio y total; el cliente y el personal sin permiso reciben forbidden"
+    },
+    "order_removal_blocker(p_order orders)": {
+      "roles": [],
+      "por_que": "Interna (P6a): por qué la factura del pedido impide quitar un plato (sin autorizar o con datos: falta la nota parcial de P6b); la usan request_item_removal y decide_refund"
+    },
+    "order_remove_item(p_order orders, p_req refund_requests)": {
+      "roles": [],
+      "por_que": "Interna (P6a): quita las unidades autorizadas (stock que vuelve o merma, la línea, el total y el ajuste); desde D61, por error de registro sin merma; la usan decide_refund y, desde D62, remove_unpaid_item (lo pedido sin guardar, sin dinero devuelto)"
+    },
+    "order_sale_at(o orders)": {
+      "roles": [],
+      "por_que": "Interna (4.4): el día en que cuenta la venta de un pedido para Finanzas (la fecha de la reserva, o la del pedido); la usan las funciones de Finanzas"
+    },
+    "order_net_sale(o orders)": {
+      "roles": [],
+      "por_que": "Interna (D50, F-260): lo vendido de un pedido sin el 10 % de servicio (total − service_charge, F-136), la regla de Finanzas en un solo lugar; la usan daily_points y orders_kpis"
+    },
+    "order_cash_collected(o orders)": {
+      "roles": [],
+      "por_que": "Interna (D73, F-258): lo que entró a la caja por un pedido el día que se cobró (sin el 10 %, sin lo que pagó el anticipo y con lo devuelto después al quitar un plato); la usan finance_cashflow y orders_kpis"
+    },
+    "order_service_collected(o orders)": {
+      "roles": [],
+      "por_que": "Interna (D73, F-258): el 10 % de servicio que entró con el cobro de un pedido (el de hoy más el de cada plato quitado después); la usa orders_kpis"
+    },
+    "order_refund_service(f order_refunds)": {
+      "roles": [],
+      "por_que": "Interna (D73, F-258): el 10 % de servicio dentro de una devolución de un pedido (la completa, su service_charge; la de un plato, el service_share de su ajuste); la usan finance_cashflow, order_cash_collected y order_service_collected"
+    },
+    "order_in_my_tenant(p_order_id uuid)": {
+      "roles": [],
+      "por_que": "Interna (revisión de P4b): el pedido es del negocio de quien llama (la sucursal o, sin ella, el negocio de la sesión); la usan request_refund y order_refund_request"
+    },
+    "cancel_expired_unpaid()": {
+      "roles": [],
+      "por_que": "Interna (4.2): cancela los pedidos nuevos sin pagar vencidos con su motivo; la corren la tarea unpaid-expiry (cada 15 minutos) y run_scheduled_retention"
+    },
+    "cancel_unpaid_batch(p_orders uuid[], p_notes text[])": {
+      "roles": [],
+      "por_que": "Interna (B9.1, F-16a): cancela la tanda de pedidos vencidos que eligió cancel_expired_unpaid, con la nota de cada uno y los insumos de todos bloqueados en orden de id"
+    },
+    "prepare_uninvoiced(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "3.2: emite el comprobante de hasta 50 ventas sin comprobante con la regla de prepare_invoice; el dueño o quien envía al SRI"
+    },
+    "integration_input_error(p_provider text, p_value text, p_config jsonb)": {
+      "roles": [],
+      "por_que": "Interna (Integraciones): valida el formato de una clave y sus datos"
+    },
+    "store_integration_secret(p_provider text, p_value text, p_config jsonb, p_check jsonb, p_actor uuid)": {
+      "roles": [],
+      "por_que": "Interna (Integraciones): la Edge Function integrations guarda la clave en Vault; solo service_role"
+    },
+    "integration_for(p_provider text)": {
+      "roles": [],
+      "por_que": "Interna (Integraciones): la clave y sus datos para las Edge Functions; solo service_role"
+    },
+    "record_integration_check(p_provider text, p_check jsonb)": {
+      "roles": [],
+      "por_que": "Interna (Integraciones): el resultado de «Probar conexión»; solo service_role"
+    },
+    "remove_integration_secret(p_provider text)": {
+      "roles": ["authenticated"],
+      "por_que": "Integraciones: solo el dueño quita una clave (borra el secreto de Vault)"
+    },
+    "sri_issuer_snapshot(p_entity uuid, p_establishment uuid)": {
+      "roles": [],
+      "por_que": "Interna (H27): datos del emisor para un comprobante nuevo (la usa issue_credit_note)"
+    },
+    "staff_access_overview()": {
+      "roles": ["authenticated"],
+      "por_que": "Roles del personal (G03): staff.manage por dentro; quién tiene qué rol y los alcances"
+    },
+    "save_role(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Roles propios (G03): staff.manage por dentro; desde 3.1 rechaza un rol que junte «enviar facturas» con cobrar o con la caja"
+    },
+    "delete_role(p_id uuid)": {
+      "roles": ["authenticated"],
+      "por_que": "Roles propios (G03): staff.manage por dentro; ni del sistema ni asignados"
+    },
+    "assign_staff_role(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Asignar rol (G03): staff.manage; nadie a sí mismo ni de más"
+    },
+    "revoke_staff_role(p_id uuid)": {
+      "roles": ["authenticated"],
+      "por_que": "Quitar rol (G03): staff.manage por dentro"
+    },
+    "grant_temporary_permission(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Permiso temporal de caja (G03): cash.grant_temporary en la sucursal"
+    },
+    "revoke_temporary_permission(p_id uuid)": {
+      "roles": ["authenticated"],
+      "por_que": "Quitar permiso temporal (G03): cash.grant_temporary en la sucursal"
+    },
+    "log_audit(p_action text, p_target_type text, p_target_id text, p_detail jsonb)": {
+      "roles": [],
+      "por_que": "Interna (G01): única forma de escribir la bitácora; la llaman funciones y triggers"
+    },
+    "audit_log_list(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Bitácora (G01): solo el admin por dentro; filtros validados y paginación por id"
+    },
+    "purge_old_audit_log()": {
+      "roles": [],
+      "por_que": "Interna (G01): plazo de 5 años; la llama el job audit-log-monthly de pg_cron"
+    },
+    "delivery_fee_quote(p_distance_km numeric)": {
+      "roles": [],
+      "por_que": "Interna (DR22): la tarifa de envío de una distancia según los tramos; la llaman create_order y delivery_zone_for"
+    },
+    "delivery_fee_tiers_error(p_value jsonb)": {
+      "roles": [],
+      "por_que": "Interna (DR22): valida los tramos de envío; la llaman validate_app_setting y delivery_fee_quote"
+    },
+    "delivery_location_info(p_lat numeric, p_lng numeric)": {
+      "roles": [],
+      "por_que": "Interna (H15a): valida y ubica un punto; la llaman create_order y delivery_zone_for"
+    },
+    "delivery_origin(p_lat numeric, p_lng numeric, p_branch uuid)": {
+      "roles": [],
+      "por_que": "Interna (6.1, 22-oct): el local que entrega un domicilio (el más cercano, o el que se indica) y su distancia; la llaman create_order y delivery_zone_for"
+    },
+    "clear_old_delivery_coords()": {
+      "roles": [],
+      "por_que": "Interna (H15a): borra coordenadas vencidas; la llama el job delivery-coords-daily de pg_cron"
+    },
+    "get_module_switches()": {
+      "roles": ["anon", "authenticated"],
+      "por_que": "Interruptores por módulo (H14): la web lee solo los booleanos"
+    },
+    "set_module_switch(p_key text, p_enabled boolean, p_reason text)": {
+      "roles": ["authenticated"],
+      "por_que": "Interruptores (H14): la única escritura; solo admin por dentro; desde 2.5 Facturación no se apaga con comprobantes de producción en cola para el SRI, y desde F-161 apagarla con un emisor en producción pide la reautenticación fuerte y el motivo"
+    },
+    "is_module_enabled(p_key text)": {
+      "roles": [],
+      "por_que": "Interna (H14): la consultan las RPC de cada módulo"
+    },
+    "mkt_explore(p_from text, p_to text, p_dimensions text[], p_metrics text[], p_filters jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Explorador (H12): consulta armada con lista blanca; solo admin por dentro"
+    },
+    "mkt_save_query(p_name text, p_from text, p_to text, p_dimensions text[], p_metrics text[], p_filters jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Explorador (H12): guarda una consulta con nombre tras validarla; solo admin por dentro"
+    },
+    "mkt_explore_error(p_dimensions text[], p_metrics text[])": {
+      "roles": [],
+      "por_que": "Interna (H12): valida dimensiones y métricas contra la lista blanca"
+    },
+    "mkt_orders(p_from date, p_to date, p_filters jsonb)": {
+      "roles": [],
+      "por_que": "Interna de marketing: qué cuenta como venta, con filtros; la llaman las mkt_*"
+    },
+    "mkt_orders_by_sale(p_from date, p_to date, p_filters jsonb)": {
+      "roles": [],
+      "por_que": "Interna (D86, F-342): lo de mkt_orders por la fecha de venta (order_sale_at, como Finanzas); la usan mkt_sales_by_item y ai_week_input"
+    },
+    "mkt_filters_error(p_from text, p_to text, p_filters jsonb)": {
+      "roles": [],
+      "por_que": "Interna: valida fechas y filtros de marketing antes de castear"
+    },
+    "try_date(p text)": {
+      "roles": [],
+      "por_que": "Helper de conversión (H11b); revocado en la misma migración"
+    },
+    "set_my_consent(p_purpose text, p_granted boolean)": {
+      "roles": ["authenticated"],
+      "por_que": "El titular da o retira cada finalidad (H16); dar exige module_clientes, retirar siempre se puede"
+    },
+    "register_loyalty_member(p_name text, p_cedula text, p_promotions boolean, p_form_signed boolean)": {
+      "roles": ["authenticated"],
+      "por_que": "Solo admin por dentro (H16): registra en el local con el formulario firmado; la cédula se guarda como HMAC"
+    },
+    "find_loyalty_member(p_cedula text)": {
+      "roles": ["authenticated"],
+      "por_que": "Solo admin por dentro (H16): busca por cédula y devuelve el miembro enmascarado"
+    },
+    "withdraw_member_consent(p_member_id uuid, p_purpose text)": {
+      "roles": ["authenticated"],
+      "por_que": "Solo admin por dentro (H16): retira una finalidad de un miembro del local y desvincula sus pedidos"
+    },
+    "loyalty_cedula_hmac(p_cedula text)": {
+      "roles": [],
+      "por_que": "Interna (H16): HMAC-SHA256 de la cédula con la clave de Vault"
+    },
+    "unlink_old_loyalty()": {
+      "roles": [],
+      "por_que": "Interna (H16): plazo de 24 meses (DR23); la llaman el job diario y anonymize_old_orders"
+    },
+    "save_delivery_driver(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Solo admin por dentro (H17): alta y edición de motorizados, con su permiso y module_envios"
+    },
+    "set_driver_active(p_driver_id uuid, p_active boolean)": {
+      "roles": ["authenticated"],
+      "por_que": "Solo admin por dentro (H17): desactivar se puede siempre; activar exige module_envios"
+    },
+    "dispatch_order(p_order_id uuid, p_driver_id uuid, p_driver_cost numeric)": {
+      "roles": ["authenticated"],
+      "por_que": "Solo admin por dentro (H17): motorizado, costo y «En camino» en un paso, con el pedido bloqueado; desde D94 (F-268) no pisa un viaje registrado y deja orders.dispatched en la bitácora"
+    },
+    "mark_driver_paid(p_order_id uuid, p_paid boolean)": {
+      "roles": ["authenticated"],
+      "por_que": "Solo admin por dentro (H17): marca o desmarca el pago al motorizado; desde D94 (F-268) lo deja en la bitácora"
+    },
+    "delivery_costs(p_from date, p_to date)": {
+      "roles": ["authenticated"],
+      "por_que": "El dueño o quien ve las finanzas por dentro (H17, finance_guard desde DR34): costo de los envíos para finanzas"
+    },
+    "purge_inactive_drivers()": {
+      "roles": [],
+      "por_que": "Interna (H17, DR20): borra motorizados desactivados pasado su plazo; la llama el job diario"
+    },
+    "mkt_competitor_board(p_from date, p_to date)": {
+      "roles": ["authenticated"],
+      "por_que": "Solo admin por dentro (H21): publicaciones del rango con engagement y outlier"
+    },
+    "mkt_inventory_coverage(p_weeks integer)": {
+      "roles": ["authenticated"],
+      "por_que": "Solo admin por dentro (H21): demanda, cobertura y compra sugerida por ingrediente"
+    },
+    "post_engagement(p_platform text, p_views integer, p_likes integer, p_comments integer, p_shares integer, p_saves integer)": {
+      "roles": [],
+      "por_que": "Interna (H21): fórmula de engagement por plataforma"
+    },
+    "competitor_board_rows(p_from date, p_to date)": {
+      "roles": [],
+      "por_que": "Interna (H21): filas del tablero sin el chequeo de admin (la prueba SQL de la CI la llama)"
+    },
+    "inventory_coverage_rows(p_weeks integer)": {
+      "roles": [],
+      "por_que": "Interna (H21; D117): la cobertura de todas las sucursales abiertas, la que leen mkt_inventory_coverage y el lote de la IA; llama a la de dos argumentos con null"
+    },
+    "inventory_coverage_rows(p_weeks integer, p_branch uuid)": {
+      "roles": [],
+      "por_que": "Interna (H21; D117 por sucursal): filas de cobertura sin el chequeo de admin (la prueba SQL de la CI la llama); sin sucursal, la suma de las abiertas"
+    },
+    "ai_log_run(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Dueño o service_role por dentro (H22, H23b; fila 1.8): anota cada llamada al proveedor de IA con tokens, costo y la nota del freno; cierra solo una reserva de quien la abrió"
+    },
+    "ai_save_week(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Dueño o service_role por dentro (H22, H23b; B8.2): guarda el resumen, las propuestas, las rechazadas por la rúbrica y las compras de una semana; rehacerla marca lo anterior como reemplazado, no lo borra"
+    },
+    "ai_save_script(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Dueño o service_role por dentro (H22, H23b; B8.2, B8.4): guarda el guion de una propuesta aprobada, con sus prompts, como una versión nueva"
+    },
+    "ai_actor_allowed()": {
+      "roles": [],
+      "por_que": "Interna (H23b): el dueño o la Edge Function ai-weekly (service_role) escriben el lote"
+    },
+    "ai_quotas()": {
+      "roles": [],
+      "por_que": "Interna (H23b): los cupos semanales de guiones y variantes, en un solo lugar"
+    },
+    "ai_insert_proposal(p_brief uuid, p jsonb, p_variant_of uuid, p_origin text, p_rejected_reason text)": {
+      "roles": [],
+      "por_que": "Interna (H23b; B8.2): el alta de una propuesta con su origen, su corrida, su motivo de rechazo y su versión 1; la misma validación para el lote y la variante"
+    },
+    "ai_proposal_snapshot(p marketing_proposals)": {
+      "roles": [],
+      "por_que": "Interna (B8.2): la foto de lo que el equipo puede editar de una propuesta, para sus versiones"
+    },
+    "ai_script_snapshot(s proposal_scripts)": {
+      "roles": [],
+      "por_que": "Interna (B8.2): la foto de un guion, para sus versiones"
+    },
+    "ai_script_prompts_error(p_scenes jsonb, p_images jsonb, p_video jsonb)": {
+      "roles": [],
+      "por_que": "Interna (B8.4): la forma de los prompts de imagen y video contra las escenas del guion; la usan ai_save_script y ai_edit_script"
+    },
+    "ai_add_version(p_proposal uuid, p_kind text, p_content jsonb, p_author text, p_at timestamp with time zone)": {
+      "roles": [],
+      "por_que": "Interna (B8.2): agrega la versión siguiente de una propuesta o de su guion (quien la llama tiene la propuesta bloqueada)"
+    },
+    "ai_edit_proposal(p_id uuid, p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Solo admin por dentro (B8.2): corrige el texto de una propuesta; cada cambio deja su versión y su fila en la bitácora"
+    },
+    "ai_edit_script(p_proposal_id uuid, p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Solo admin por dentro (B8.2): corrige el guion de una propuesta elegida; cada cambio deja su versión y su fila en la bitácora"
+    },
+    "ai_add_proposal(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Dueño o service_role por dentro (H23b): una variante pedida a mano, con cupo semanal"
+    },
+    "ai_week_input(p_week_start date)": {
+      "roles": [],
+      "por_que": "Interna (H23b): todo lo que el lote lee de una semana; desde D87 (v4) también las fichas de la competencia, sin las notas; solo service_role (la Edge Function)"
+    },
+    "ai_proposal_context(p_proposal_id uuid)": {
+      "roles": [],
+      "por_que": "Interna (H23b): una propuesta y su semana para el guion o la variante; solo service_role"
+    },
+    "ai_weekly_cap_max()": {
+      "roles": [],
+      "por_que": "Interna (arreglo de la IA, 2026-10-15): el máximo del tope semanal que fijó el dueño (1,50 USD)"
+    },
+    "ai_weekly_cap()": {
+      "roles": [],
+      "por_que": "Interna (arreglo de la IA): el tope semanal de Configuración, recortado de 0 al máximo"
+    },
+    "ai_spent_this_week()": {
+      "roles": [],
+      "por_que": "Interna (arreglo de la IA): lo gastado en la semana real de Quito, con las reservas abiertas (la parte del crítico, solo los primeros 10 minutos)"
+    },
+    "ai_usd_ceil(p_value jsonb)": {
+      "roles": [],
+      "por_que": "Interna (revisión de la IA, 2026-10-15): un monto JSON con cualquier cantidad de decimales, hacia arriba a 4; la usan ai_reserve y ai_log_run"
+    },
+    "ai_reserve(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Dueño o service_role por dentro (arreglo de la IA; fila 1.8): reserva el peor caso de una llamada (y aparte el de su crítico) bajo un candado y solo si cabe en el tope semanal y en el mensual; guarda quién la abrió"
+    },
+    "ai_budget_status()": {
+      "roles": ["authenticated"],
+      "por_que": "Dueño o service_role por dentro (arreglo de la IA; fila 1.8): los topes y lo gastado en la semana y en el mes, para npm run ai:week y Marketing → Contenido"
+    },
+    "ai_monthly_cap_max()": {
+      "roles": [],
+      "por_que": "Interna (fila 1.8, 2026-10-15): el máximo del tope mensual que fijó el dueño (6 USD)"
+    },
+    "ai_monthly_cap()": {
+      "roles": [],
+      "por_que": "Interna (fila 1.8): el tope mensual de Configuración, recortado de 0 al máximo"
+    },
+    "ai_spent_since(p_from timestamp with time zone, p_provider text, p_step text)": {
+      "roles": [],
+      "por_que": "Interna (fila 1.8; B8.5): lo gastado desde un momento, de un proveedor (null = todos) y, si se dice, de un paso con sus reintentos; la regla de los topes"
+    },
+    "ai_image_weekly_cap_max()": {
+      "roles": [],
+      "por_que": "Interna (B8.5): el máximo del tope semanal de las imágenes con IA (0,50 USD), inmutable"
+    },
+    "ai_image_weekly_cap()": {
+      "roles": [],
+      "por_que": "Interna (B8.5): el tope semanal de las imágenes, recortado a su máximo"
+    },
+    "ai_video_monthly_cap_max()": {
+      "roles": [],
+      "por_que": "Interna (B8.5): el máximo del tope mensual del video con IA (4 USD), inmutable"
+    },
+    "ai_video_monthly_cap()": {
+      "roles": [],
+      "por_que": "Interna (B8.5): el tope mensual del video, recortado a su máximo (0 sin valor)"
+    },
+    "ai_image_spent_this_week()": {
+      "roles": [],
+      "por_que": "Interna (B8.5): lo gastado en imágenes (Google) en la semana de Quito"
+    },
+    "ai_video_spent_this_month()": {
+      "roles": [],
+      "por_que": "Interna (B8.5): lo gastado en video (Google) en el mes de Quito"
+    },
+    "ai_total_spent_this_month()": {
+      "roles": [],
+      "por_que": "Interna (B8.5): lo gastado en el mes por todos los proveedores, para el total a la vista"
+    },
+    "ai_recent_stops(p_limit integer)": {
+      "roles": ["authenticated"],
+      "por_que": "Solo admin por dentro (B8.5): los últimos frenos de la IA (tope o fallo con su motivo) para Configuración → IA"
+    },
+    "ai_request_media(p_proposal_id uuid, p_kind text, p_scene_index integer, p_mode text)": {
+      "roles": ["authenticated"],
+      "por_que": "Solo admin por dentro (B8.6): pide una imagen con IA para una escena con prompt de una propuesta elegida, con un plato con foto y hasta 3 activas (la genera la Edge Function ai-media); desde D88 (p_mode subido) reserva la subida del video hecho, uno activo, con guion, y devuelve su ruta. El video por la API sigue apagado"
+    },
+    "ai_media_upload_allowed(p_name text)": {
+      "roles": ["authenticated"],
+      "por_que": "D88: la evalúa la policy marketing_media_admin_insert del bucket marketing-media (con el rol de quien sube); solo dice si la ruta es la que reservó ai_request_media para un video que espera su archivo y si quien sube es el dueño"
+    },
+    "ai_media_mark_uploaded(p_id uuid, p_made_with_ai boolean)": {
+      "roles": ["authenticated"],
+      "por_que": "Solo admin por dentro (D88): cierra la subida del video mirando el archivo en storage.objects (MP4 de hasta 50 MB) y deja lo que declaró el dueño en made_with_ai; si no llegó o no sirve, queda fallido"
+    },
+    "ai_label_line(p_images boolean, p_video boolean)": {
+      "roles": [],
+      "por_que": "Interna (D88): la línea «Hecho con IA» según haya imágenes, video o los dos; la usa ai_decide_proposal"
+    },
+    "ai_media_context(p_id uuid)": {
+      "roles": [],
+      "por_que": "Interna (B8.6): toma un pedido de imagen una sola vez y devuelve el prompt, la foto del plato, el tamaño y la semana; solo service_role (ai-media)"
+    },
+    "ai_media_finish(p jsonb)": {
+      "roles": [],
+      "por_que": "Interna (B8.6): cierra un pedido listo (con el archivo en la carpeta del negocio, de la propuesta y del pedido) o fallido con su motivo; solo service_role (ai-media)"
+    },
+    "ai_media_fail_stale()": {
+      "roles": [],
+      "por_que": "Interna (B8.6): lo pedido o generando hace más de 15 minutos pasa a fallido; solo service_role (ai-media)"
+    },
+    "ai_media_editable(p_id uuid)": {
+      "roles": [],
+      "por_que": "Interna (B8.6): el medio que el dueño todavía puede tocar (sin descartar, de una propuesta sin publicar), bloqueado; la usan ai_media_mark_real y ai_discard_media"
+    },
+    "ai_media_mark_real(p_id uuid, p_value boolean)": {
+      "roles": ["authenticated"],
+      "por_que": "Solo admin por dentro (B8.6): la casilla «El plato se ve igual al real» de una imagen lista"
+    },
+    "ai_discard_media(p_id uuid, p_reason text)": {
+      "roles": ["authenticated"],
+      "por_que": "Solo admin por dentro (B8.6): descarta una imagen con su motivo (R6: se marca; el archivo lo borra la conservación)"
+    },
+    "ai_confirm_label(p_id uuid)": {
+      "roles": ["authenticated"],
+      "por_que": "Solo admin por dentro (B8.6): confirma que la publicación lleva la etiqueta «Hecho con IA» antes de publicarla con imágenes (desde D88, también con un video hecho con IA)"
+    },
+    "ai_media_to_remove(p_limit integer)": {
+      "roles": [],
+      "por_que": "Interna (B8.6; v2, D85): los archivos de marketing-media que ya se borran (lo descartado a los 7 días del descarte, lo publicado y todo video a los 365, lo demás a los 90); solo service_role (receipt-cleanup)"
+    },
+    "ai_save_run_io(p jsonb)": {
+      "roles": [],
+      "por_que": "Interna (D85, F-343): solo service_role (la Edge Function ai-weekly) guarda lo que se mandó a la IA y lo que volvió en una corrida ya anotada; borra lo vencido a los 180 días"
+    },
+    "ai_media_mark_removed(p_ids uuid[])": {
+      "roles": [],
+      "por_que": "Interna (B8.6): anota que esos archivos ya se borraron; la fila se queda; solo service_role (receipt-cleanup)"
+    },
+    "ai_spent_this_month()": {
+      "roles": [],
+      "por_que": "Interna (fila 1.8): lo gastado en el mes calendario de Quito, desde el día 1 a las 00:00"
+    },
+    "ai_reservation_owner()": {
+      "roles": [],
+      "por_que": "Interna (fila 1.8, IA-TOPE-01): de quién es una reserva de la IA, la sesión del token (session_id) o, si no es de una sesión, el usuario o el rol; la usan ai_reserve y ai_log_run"
+    },
+    "collector_targets(p_platform text)": {
+      "roles": [],
+      "por_que": "Interna (H24): las cuentas vigiladas de una red y la ventana; solo service_role (sources-collect)"
+    },
+    "collector_upsert_posts(p jsonb)": {
+      "roles": [],
+      "por_que": "Interna (H24): guarda las publicaciones traídas por la API (la misma URL se actualiza); solo service_role"
+    },
+    "collector_record_run(p jsonb)": {
+      "roles": [],
+      "por_que": "Interna (H24): anota cada corrida del recolector; solo service_role"
+    },
+    "ai_decide_proposal(p_id uuid, p_decision text, p_reason text)": {
+      "roles": ["authenticated"],
+      "por_que": "Solo admin por dentro (H23a; B8.2): aprobar, marcar enviada, descartar con motivo o marcar publicada una propuesta; lo del historial no se decide"
+    },
+    "ai_mark_purchase(p_id uuid, p_status text)": {
+      "roles": ["authenticated"],
+      "por_que": "Solo admin por dentro (H23a): marcar una compra sugerida como comprada o descartada"
+    },
+    "finance_range_breakdown(p_from date, p_to date)": {
+      "roles": ["authenticated"],
+      "por_que": "El dueño o quien ve las finanzas por dentro (H31a, finance_guard desde DR34): ingresos, reparto y compras de un rango para el modal de Finanzas"
+    },
+    "finance_day_detail(p_day date)": {
+      "roles": ["authenticated"],
+      "por_que": "El dueño o quien ve las finanzas por dentro (H31a, finance_guard desde DR34): pedidos y compras de un día, sin datos de contacto"
+    },
+    "is_platform_admin()": {
+      "roles": ["authenticated"],
+      "por_que": "Parámetros legales (G07): la consola /plataforma pregunta si la sesión es del desarrollador"
+    },
+    "legal_param_full(p_key text, p_on date, p_scope text)": {
+      "roles": ["authenticated"],
+      "por_que": "Parámetros legales (G07): la ley es pública; valor vigente con su versión"
+    },
+    "legal_param(p_key text, p_on date, p_scope text)": {
+      "roles": ["authenticated"],
+      "por_que": "Parámetros legales (G07): valor vigente a una fecha y ámbito"
+    },
+    "legal_num(p_key text, p_on date, p_scope text)": {
+      "roles": ["authenticated"],
+      "por_que": "Parámetros legales (G07): valor numérico vigente; error claro si falta"
+    },
+    "confirm_legal_notice(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Parámetros legales (G07): RRHH (payroll.review) o contabilidad (payroll.approve) confirman el aviso"
+    },
+    "legal_value_in_text(p_value jsonb, p_text text)": {
+      "roles": [],
+      "por_que": "Interna (G07): el valor tecleado aparece en la evidencia"
+    },
+    "platform_param_draft(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Consola de la plataforma (G07): solo el desarrollador por dentro"
+    },
+    "platform_param_decide(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Consola de la plataforma (G07): solo el desarrollador; cierra la versión anterior y avisa; desde 2.5 con reautenticación fuerte (recent_strong_auth)"
+    },
+    "platform_params_overview()": {
+      "roles": ["authenticated"],
+      "por_que": "Consola de la plataforma (G07): solo el desarrollador por dentro"
+    },
+    "labor_scope(p_branch uuid)": {
+      "roles": [],
+      "por_que": "Interna (G09): el ámbito de los parámetros legales de una sucursal (EC-sierra…)"
+    },
+    "set_branch_labor_region(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Ficha del empleado (G09): hr.manage por dentro; región laboral de la sucursal"
+    },
+    "has_confidentiality()": {
+      "roles": ["authenticated"],
+      "por_que": "Ficha del empleado (G09): la sesión tiene el acuerdo de confidencialidad vigente (LOPDP art. 47.10)"
+    },
+    "accept_confidentiality()": {
+      "roles": ["authenticated"],
+      "por_que": "Ficha del empleado (G09): la persona acepta el acuerdo vigente; deja huella"
+    },
+    "age_on(p_birth date, p_on date)": {
+      "roles": [],
+      "por_que": "Interna (G09): años cumplidos a una fecha"
+    },
+    "employee_dependents_count(p_employee uuid, p_purpose text, p_on date)": {
+      "roles": [],
+      "por_que": "Interna (G09): cargas para utilidades o para el SRI"
+    },
+    "rrhh_guard(p_perm text)": {
+      "roles": [],
+      "por_que": "Interna (G09): módulo, permiso y acuerdo de confidencialidad"
+    },
+    "save_job_position(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Ficha del empleado (G09): hr.manage por dentro; crear nueva opción de cargo"
+    },
+    "save_employee(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Ficha del empleado (G09): hr.manage por dentro; cédula, SBU proporcional y edad validados"
+    },
+    "save_employee_dependents(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Ficha del empleado (G09): hr.manage por dentro"
+    },
+    "save_employee_sensitive(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Ficha del empleado (G09): hr.sensitive por dentro"
+    },
+    "read_employee_sensitive(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Ficha del empleado (G09): hr.sensitive y un motivo; deja huella de cada lectura"
+    },
+    "my_employee_record()": {
+      "roles": ["authenticated"],
+      "por_que": "Ficha del empleado (G09): autoservicio, cada quien ve lo suyo"
+    },
+    "request_employee_correction(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Ficha del empleado (G09): autoservicio; respuesta en 15 días"
+    },
+    "answer_employee_request(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Ficha del empleado (G09): hr.manage por dentro"
+    },
+    "employees_overview()": {
+      "roles": ["authenticated"],
+      "por_que": "Ficha del empleado (G09): hr.view o nómina por dentro; el sueldo solo con permiso de nómina"
+    },
+    "document_type_perm(p_type uuid)": {
+      "roles": [],
+      "por_que": "Interna (G10): el permiso que pide cada tipo de documento"
+    },
+    "employee_document_prepare(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Documentos del empleado (G10): permiso del tipo y acuerdo por dentro; la llama la Edge Function con el JWT de quien sube"
+    },
+    "employee_document_finalize_authorize(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Documentos del empleado (G10): la Edge Function pregunta antes de revisar el archivo"
+    },
+    "employee_document_finalize(p_id uuid, p jsonb)": {
+      "roles": [],
+      "por_que": "Interna (G10): el resultado de revisar el archivo; solo service_role"
+    },
+    "employee_document_release(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Documentos del empleado (G10): solo el dueño libera mientras no haya antivirus (DR37)"
+    },
+    "employee_document_open(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Documentos del empleado (G10): permiso, documento liberado y motivo; deja huella; la URL la firma la Edge Function"
+    },
+    "employee_document_hold(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Documentos del empleado (G10): hr.manage por dentro; retención legal"
+    },
+    "employee_document_discard(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Documentos del empleado (G10): permiso del tipo; no con retención legal"
+    },
+    "employee_documents_overview(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Documentos del empleado (G10): hr.manage o hr.sensitive por dentro; sin el archivo"
+    },
+    "save_document_type(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Documentos del empleado (G10): hr.manage; crear nueva opción (siempre de expediente)"
+    },
+    "employee_documents_to_remove(p_limit integer)": {
+      "roles": [],
+      "por_que": "Interna (G10): descartados y vencidos sin retención; solo service_role"
+    },
+    "employee_documents_mark_removed(p_ids uuid[])": {
+      "roles": [],
+      "por_que": "Interna (G10): marca los archivos borrados; solo service_role"
+    },
+    "is_holiday(p_day date, p_scope text)": {
+      "roles": [],
+      "por_que": "Interna (G11): el día es feriado nacional o local (del cantón de la sucursal)"
+    },
+    "is_non_working_day(p_day date, p_scope text)": {
+      "roles": [],
+      "por_que": "F-294 (D66): feriado nacional o local, o jornada suspendida por decreto; la usan employee_hours_detail y classify_work_hours; interna"
+    },
+    "classify_work_hours(p_start timestamp with time zone, p_end timestamp with time zone, p_daily_hours numeric, p_rest_days smallint[], p_holiday_scope text)": {
+      "roles": [],
+      "por_que": "Interna (G11): ordinarias, nocturnas, suplementarias y extraordinarias por minuto"
+    },
+    "employee_month_hours(p_employee uuid, p_month date)": {
+      "roles": [],
+      "por_que": "Interna (G11): las horas del mes para la nómina, con los avisos de los topes"
+    },
+    "clock_in_out()": {
+      "roles": ["authenticated"],
+      "por_que": "Horarios (G11): la persona marca entrada o salida de su propia ficha"
+    },
+    "my_clock_status()": {
+      "roles": ["authenticated"],
+      "por_que": "Mi ficha (G11): solo lo propio; marcación abierta y horas del mes"
+    },
+    "save_time_entry(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Horarios (G11): hr.manage; marcación a mano con motivo y huella"
+    },
+    "save_employee_rest_days(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Horarios (G11): hr.manage; días de descanso, con aviso de horario especial"
+    },
+    "save_work_shift(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Horarios (G11): hr.manage; avisa más de 5 días seguidos"
+    },
+    "delete_work_shift(p_id uuid)": {
+      "roles": ["authenticated"],
+      "por_que": "Horarios (G11): hr.manage por dentro"
+    },
+    "save_employee_leave(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Horarios (G11): hr.manage; novedades sin diagnóstico"
+    },
+    "delete_employee_leave(p_id uuid)": {
+      "roles": ["authenticated"],
+      "por_que": "Horarios (G11): hr.manage por dentro"
+    },
+    "employee_schedule_overview(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Horarios (G11): el mes de una persona; la propia o con permiso de RRHH o nómina"
+    },
+    "payroll_income_tax(p_base numeric, p_on date)": {
+      "roles": [],
+      "por_que": "Interna (G12): el IR anual de una base con la tabla vigente"
+    },
+    "payroll_param_keys()": {
+      "roles": [],
+      "por_que": "Interna (G12): las claves legales que usa la nómina (su versión queda guardada)"
+    },
+    "payroll_calculate_slip(p_run uuid, p_employee uuid)": {
+      "roles": [],
+      "por_que": "Interna (G12): el rol de una persona; la llama calculate_payroll"
+    },
+    "payroll_read_guard()": {
+      "roles": [],
+      "por_que": "Interna (G12): payroll.review o payroll.approve, con módulo y confidencialidad"
+    },
+    "payroll_slip_json(p_slip uuid)": {
+      "roles": [],
+      "por_que": "Interna (G12): un rol con sus rubros en orden"
+    },
+    "payroll_slip_month_costs(p_slip uuid)": {
+      "roles": [],
+      "por_que": "Interna (D54, F-298): el gasto del mes del D13, el D14 y los fondos de un rol (la regla de acct_payroll_target en un solo lugar); la usan acct_payroll_target y payroll_run_export"
+    },
+    "calculate_payroll(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Nómina (G12): payroll.review; recalcula un borrador con los parámetros vigentes"
+    },
+    "create_payroll_run(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Nómina (G12): payroll.review; abre la nómina de un mes y la calcula"
+    },
+    "save_payroll_adjustment(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Nómina (G12): payroll.review; bonos, anticipos, descuentos y multas en borrador"
+    },
+    "delete_payroll_adjustment(p_id uuid)": {
+      "roles": ["authenticated"],
+      "por_que": "Nómina (G12): payroll.review; quita un ajuste de un borrador"
+    },
+    "advance_payroll_run(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Nómina (G12): revisar (RRHH), aprobar y cerrar (contabilidad, otra persona) o devolver"
+    },
+    "payroll_runs_overview()": {
+      "roles": ["authenticated"],
+      "por_que": "Nómina (G12): payroll.review o payroll.approve; la lista de nóminas"
+    },
+    "payroll_run_detail(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Nómina (G12): payroll.review o payroll.approve; roles, rubros y ajustes"
+    },
+    "payroll_run_export(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Rol general para el contador (D54, F-298): payroll.review o payroll.approve con el módulo y el acuerdo; motivo de 5 a 200 caracteres en la bitácora; cada rol con su month_costs; no si la nómina está vieja o sin roles"
+    },
+    "payslip_detail(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Nómina (G12): un rol para imprimir; RRHH y contabilidad, o la persona si está cerrado"
+    },
+    "my_payslips()": {
+      "roles": ["authenticated"],
+      "por_que": "Mi ficha (G12): solo los roles propios de nóminas cerradas"
+    },
+    "delete_payroll_run(p_id uuid)": {
+      "roles": ["authenticated"],
+      "por_que": "Nómina (G12): payroll.review; borra un borrador abierto por error"
+    },
+    "payroll_slip_is_own_closed(p_run uuid, p_employee uuid)": {
+      "roles": ["authenticated"],
+      "por_que": "Policy de payroll_slips (G12): solo dice si el rol es propio y está cerrado"
+    },
+    "has_tenant_permission(p_key text)": {
+      "roles": ["authenticated"],
+      "por_que": "Permisos (G07): RRHH y nómina valen para todo el negocio; la usan policies y funciones"
+    },
+    "classify_interval(p_start timestamp with time zone, p_end timestamp with time zone, p_day_cap numeric, p_week_left numeric, p_day_worked numeric, p_special_1 boolean, p_special_2 boolean, p_night_from integer, p_night_to integer)": {
+      "roles": [],
+      "por_que": "Interna (G11): minutos de una marcación con lo trabajado ese día y lo que queda de la semana"
+    },
+    "employee_hours_detail(p_employee uuid, p_from date, p_to date)": {
+      "roles": [],
+      "por_que": "Interna (G11): las marcaciones de una persona con sus minutos, con los topes del día y la semana"
+    },
+    "minutes_to_hours(p jsonb)": {
+      "roles": [],
+      "por_que": "Interna (G11): minutos a horas con dos decimales para mostrar"
+    },
+    "payroll_period_locked(p_from date, p_to date)": {
+      "roles": [],
+      "por_que": "Interna (G11/G12): un mes con la nómina revisada o cerrada no acepta cambios a mano"
+    },
+    "payroll_day_units(p_day date)": {
+      "roles": [],
+      "por_que": "Interna (G12): cuánto vale un día en el mes comercial de 30"
+    },
+    "payroll_monthly_remuneration(p_employee uuid, p_on date)": {
+      "roles": [],
+      "por_que": "Interna (D114): la remuneración mensual de la ficha (sueldo y recargo del eventual) para el IR de G12 y la salida"
+    },
+    "payroll_paid_units(p_employee uuid, p_from date, p_to date)": {
+      "roles": [],
+      "por_que": "Interna (G12): días comerciales que paga el empleador, sin contar dos veces una novedad"
+    },
+    "payroll_inputs_fingerprint(p_run uuid)": {
+      "roles": [],
+      "por_que": "Interna (G12): huella de los datos del mes; si cambia, hay que recalcular"
+    },
+    "payroll_params_changed(p_run uuid)": {
+      "roles": [],
+      "por_que": "Interna (G12): cambió un parámetro legal del mes desde que se calculó"
+    },
+    "payroll_pending_notices(p_run uuid)": {
+      "roles": [],
+      "por_que": "Interna (G12): avisos legales del mes sin confirmar por RRHH y contabilidad"
+    },
+    "raise_salaries_to_minimum(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Nómina (G12): hr.manage; sube al SBU proporcional a quien quedó por debajo"
+    },
+    "set_internal_regulation(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Nómina (G12): hr.manage; fecha del reglamento interno aprobado (sin ella no hay multas)"
+    },
+    "holds_permissions_in_scope(p_keys text[], p_branch uuid, p_unit uuid)": {
+      "roles": [],
+      "por_que": "Interna (G07, D31): quien da permisos los tiene en todo el alcance que da"
+    },
+    "holiday_scope(p_branch uuid)": {
+      "roles": [],
+      "por_que": "Interna (G09): el ámbito de los feriados de una sucursal (región y cantón)"
+    },
+    "is_own_employee(p_employee uuid)": {
+      "roles": [],
+      "por_que": "Interna (G09): la ficha es de quien está en sesión (no registra lo de su propio pago)"
+    },
+    "own_employee_refusal()": {
+      "roles": [],
+      "por_que": "Interna (G09): la respuesta {ok:false} cuando alguien toca lo de su propio pago"
+    },
+    "leave_payers()": {
+      "roles": [],
+      "por_que": "Interna (G11): quién puede pagar cada tipo de novedad; la pantalla la recibe con los horarios"
+    },
+    "legal_versions_signature(p_keys text[], p_from date, p_to date)": {
+      "roles": [],
+      "por_que": "Interna (G12): firma de las versiones legales aprobadas de unas fechas (huellas)"
+    },
+    "terminations_overview()": {
+      "roles": ["authenticated"],
+      "por_que": "RRHH → Anual: las salidas (nómina de todo el negocio)"
+    },
+    "termination_detail(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Una salida con su liquidación, nómina del mes, documentos y cuenta"
+    },
+    "save_termination(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Registra una salida y calcula su liquidación (hr.manage y payroll.review)"
+    },
+    "simulate_termination(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "«¿Cuánto costaría?»: la liquidación sin guardar nada"
+    },
+    "calculate_termination(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Recalcula una liquidación en borrador"
+    },
+    "save_termination_line(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Otro ingreso o un descuento a mano en una liquidación en borrador"
+    },
+    "delete_termination_line(p_id uuid)": {
+      "roles": ["authenticated"],
+      "por_que": "Quita una línea a mano de una liquidación en borrador"
+    },
+    "advance_termination(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Revisar, aprobar (cuatro ojos), pagar o devolver una liquidación"
+    },
+    "cancel_termination(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Cancela una salida en borrador o revisada (la ficha vuelve a como estaba)"
+    },
+    "vacation_balances_overview(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Saldos de vacaciones (los días con hr.view; el valor, con nómina)"
+    },
+    "save_vacation_settlement(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Vacaciones al día hasta una fecha (lo de antes del sistema)"
+    },
+    "my_vacation_balance()": {
+      "roles": ["authenticated"],
+      "por_que": "Mi ficha: el saldo propio de vacaciones"
+    },
+    "profit_sharing_runs_overview()": {
+      "roles": ["authenticated"],
+      "por_que": "Utilidades por RUC y ejercicio"
+    },
+    "profit_sharing_run_detail(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Unas utilidades con su reparto y el salario digno"
+    },
+    "create_profit_sharing_run(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Abre y calcula las utilidades de un RUC y un ejercicio"
+    },
+    "calculate_profit_sharing(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Recalcula unas utilidades en borrador"
+    },
+    "advance_profit_sharing_run(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Revisar, aprobar (cuatro ojos), pagar o devolver unas utilidades"
+    },
+    "delete_profit_sharing_run(p_id uuid)": {
+      "roles": ["authenticated"],
+      "por_que": "Borra unas utilidades en borrador"
+    },
+    "days_360(p_from date, p_to date)": {
+      "roles": [],
+      "por_que": "Interna (G13): días comerciales entre dos fechas"
+    },
+    "employee_earnings_months(p_employee uuid, p_from date, p_to date)": {
+      "roles": [],
+      "por_que": "Interna (G13): lo ganado por mes (rol o estimado)"
+    },
+    "employee_protected_status(p_employee uuid)": {
+      "roles": [],
+      "por_que": "Interna (G13): ¿tiene la protección por discapacidad? (solo sí o no)"
+    },
+    "employee_vacation_balance(p_employee uuid, p_on date)": {
+      "roles": [],
+      "por_que": "Interna (G13): el saldo de vacaciones por año de servicio"
+    },
+    "employee_vacation_balance_safe(p_employee uuid, p_on date)": {
+      "roles": [],
+      "por_que": "Interna (G13): el saldo para las listas (sin tumbarlas si falta un parámetro)"
+    },
+    "is_own_id_number(p_id_number text)": {
+      "roles": [],
+      "por_que": "Interna (G09): la cédula es la de la cuenta de quien está en sesión"
+    },
+    "legal_choice(p_key text, p_on date, p_scope text, p_allowed text[])": {
+      "roles": [],
+      "por_que": "Interna (G13): un parámetro de texto con valores cerrados"
+    },
+    "legal_month_day(p_key text, p_on date, p_scope text, p_year integer)": {
+      "roles": [],
+      "por_que": "Interna (G13): una fecha «mes-día» de un parámetro"
+    },
+    "legal_num_or_null(p_key text, p_on date, p_scope text)": {
+      "roles": [],
+      "por_que": "Interna (G13): un valor que puede faltar todavía (salario digno)"
+    },
+    "profit_sharing_compute(p_run uuid)": {
+      "roles": [],
+      "por_que": "Interna (G13): el reparto de utilidades y la compensación del salario digno"
+    },
+    "profit_sharing_inputs_fingerprint(p_run uuid)": {
+      "roles": [],
+      "por_que": "Interna (G13): huella de lo que mueve unas utilidades"
+    },
+    "termination_calculate(p_id uuid)": {
+      "roles": [],
+      "por_que": "Interna (G13): recalcula y guarda una liquidación en borrador"
+    },
+    "termination_compute(p_employee uuid, p_on date, p_cause text, p_opts jsonb)": {
+      "roles": [],
+      "por_que": "Interna (G13): la liquidación según la causa, sin escribir"
+    },
+    "termination_guard()": {
+      "roles": [],
+      "por_que": "Interna (G13): registrar o cancelar una salida pide hr.manage y payroll.review"
+    },
+    "termination_inputs_fingerprint(p_id uuid)": {
+      "roles": [],
+      "por_que": "Interna (G13): huella de lo que mueve una liquidación"
+    },
+    "termination_param_keys()": {
+      "roles": [],
+      "por_que": "Interna (G13): las claves legales de una liquidación"
+    },
+    "rehire_employee(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Reingreso de alguien con la salida pagada (vuelve como activo con otra fecha de entrada)"
+    },
+    "covers_staff_member(p_user uuid, p_extra text[], p_with_roles boolean)": {
+      "roles": [],
+      "por_que": "Interna (G07): quien actúa cubre a esa persona del personal (sucursales y permisos)"
+    },
+    "legal_pending_notices(p_keys text[], p_from date, p_to date)": {
+      "roles": [],
+      "por_que": "Interna (G12): los cambios legales sin confirmar de unas claves en un periodo"
+    },
+    "legal_scope_in_use(p_scope text)": {
+      "roles": [],
+      "por_que": "Interna (G12): ¿ese alcance legal lo usa alguna sucursal? (EC siempre)"
+    },
+    "my_known_cedulas()": {
+      "roles": [],
+      "por_que": "Interna (G09): las cédulas conocidas de quien está en sesión (ficha del personal y perfil)"
+    },
+    "profit_sharing_param_keys()": {
+      "roles": [],
+      "por_que": "Interna (G13): las claves legales de unas utilidades"
+    },
+    "role_permission_branches(p_key text)": {
+      "roles": [],
+      "por_que": "Interna (G07): las sucursales donde se tiene un permiso por un rol permanente"
+    },
+    "termination_lock_account(p_employee uuid, p_on date)": {
+      "roles": [],
+      "por_que": "Interna (G13): al registrar una salida, la cuenta del panel queda sin permisos"
+    },
+    "termination_options_error(p_opts jsonb)": {
+      "roles": [],
+      "por_que": "Interna (G13): valida las opciones de una salida"
+    },
+    "termination_sensitive_hint(p_employee uuid, p_cause text)": {
+      "roles": [],
+      "por_que": "Interna (G13): el aviso de protección especial (solo con hr.sensitive y con auditoría)"
+    },
+    "termination_unlock_account(p_employee uuid, p_state jsonb)": {
+      "roles": [],
+      "por_que": "Interna (G13): si la salida se cancela, la cuenta vuelve a como estaba"
+    },
+    "unpaid_leave_units(p_employee uuid, p_from date, p_to date)": {
+      "roles": [],
+      "por_que": "Interna (G13): los días sin sueldo de una persona en un periodo"
+    },
+    "compliance_overview()": {
+      "roles": ["authenticated"],
+      "por_que": "Declaraciones: lo vencido, lo próximo y lo pendiente por RUC (permiso de nómina)"
+    },
+    "compliance_calendar(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "El calendario de obligaciones de un año"
+    },
+    "compliance_obligation_detail(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Una obligación con su historia y sus comprobantes"
+    },
+    "compliance_mark_done(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Marca una obligación como hecha (fecha, referencia, nota y comprobante)"
+    },
+    "compliance_set_status(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "«No aplica» o reabrir una obligación, con motivo"
+    },
+    "save_compliance_settings(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "La fecha de inicio del calendario y los recordatorios por correo (contabilidad)"
+    },
+    "save_compliance_entity(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "El domicilio tributario de un RUC (región y cantón; contabilidad)"
+    },
+    "compliance_data_sheet(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "La hoja de datos para presentar a mano (sin datos de más)"
+    },
+    "compliance_receipt_prepare(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Prepara la subida de un comprobante (la firma la Edge Function compliance-files)"
+    },
+    "compliance_receipt_finalize_authorize(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Autoriza a la Edge Function a revisar un comprobante subido"
+    },
+    "compliance_receipt_release(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Libera un comprobante en revisión (solo el dueño, como D30)"
+    },
+    "compliance_receipt_open(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Abre un comprobante con motivo y huella (la URL la firma la Edge Function)"
+    },
+    "compliance_receipt_discard(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Descarta un comprobante (lo borra receipt-cleanup)"
+    },
+    "compliance_filing_calculate(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Calcula el resumen del 103 o el cuadre del IESS de un mes cerrado"
+    },
+    "compliance_filing_advance(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Revisar, aprobar (cuatro ojos), presentar, cerrar o devolver una declaración"
+    },
+    "compliance_filing_correct(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Abre una corrección (otra versión) de una declaración presentada"
+    },
+    "compliance_filings_list(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Las declaraciones de un tipo y un RUC"
+    },
+    "compliance_filing_detail(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Una declaración con sus filas (cédulas y montos, solo con nómina)"
+    },
+    "compliance_receipt_finalize(p_id uuid, p jsonb)": {
+      "roles": [],
+      "por_que": "Interna (G14a): el resultado de revisar el comprobante; solo service_role"
+    },
+    "compliance_receipts_to_remove(p_limit integer)": {
+      "roles": [],
+      "por_que": "Interna (G14a): los comprobantes descartados; solo service_role"
+    },
+    "compliance_receipts_mark_removed(p_ids uuid[])": {
+      "roles": [],
+      "por_que": "Interna (G14a): marca los comprobantes borrados; solo service_role"
+    },
+    "compliance_reminders_due(p_limit integer)": {
+      "roles": [],
+      "por_que": "Interna (G14a): lo que toca recordar hoy; solo service_role"
+    },
+    "compliance_reminders_mark_sent(p_items jsonb)": {
+      "roles": [],
+      "por_que": "Interna (G14a): marca los recordatorios enviados; solo service_role"
+    },
+    "add_business_days(p_from date, p_days integer, p_scope text)": {
+      "roles": [],
+      "por_que": "Interna (G14a): suma días hábiles (sin fines de semana ni feriados)"
+    },
+    "compliance_daily()": {
+      "roles": [],
+      "por_que": "Interna (G14a): el job diario (sincroniza y despierta los recordatorios)"
+    },
+    "compliance_dates(p_kind text, p_entity uuid, p_region text, p_period_start date, p_scope text)": {
+      "roles": [],
+      "por_que": "Interna (G14a): las fechas de una obligación según sus reglas legales"
+    },
+    "compliance_employee_sync(p_employee uuid)": {
+      "roles": [],
+      "por_que": "Interna (G14a): las obligaciones de los eventos de una persona"
+    },
+    "compliance_filing_dataset(p_kind text, p_entity uuid, p_start date, p_region text, p_end date)": {
+      "roles": [],
+      "por_que": "Interna (G14a): las filas de una declaración"
+    },
+    "compliance_filing_period(p_kind text, p_entity uuid, p_start date, p_region text)": {
+      "roles": [],
+      "por_que": "Interna (G14a): el periodo de una declaración"
+    },
+    "compliance_filing_store(p_id uuid, p_data jsonb)": {
+      "roles": [],
+      "por_que": "Interna (G14a): guarda el cálculo de una declaración"
+    },
+    "compliance_guard(p_perms text[])": {
+      "roles": [],
+      "por_que": "Interna (G14a): permiso de nómina, módulos y acuerdo"
+    },
+    "compliance_iess_dataset(p_entity uuid, p_month date)": {
+      "roles": [],
+      "por_que": "Interna (G14a): el cuadre de la planilla del IESS de un mes"
+    },
+    "compliance_obligation_json(p_id uuid)": {
+      "roles": [],
+      "por_que": "Interna (G14a): una obligación para la pantalla"
+    },
+    "compliance_reminder_recipients()": {
+      "roles": [],
+      "por_que": "Interna (G14a): a quién se le recuerda (sin datos de las personas de la nómina)"
+    },
+    "compliance_reminder_thresholds()": {
+      "roles": [],
+      "por_que": "Interna (G14a): los días antes del vencimiento en que se avisa"
+    },
+    "compliance_reminders_pending()": {
+      "roles": [],
+      "por_que": "Interna (G14a): ¿hay algo que recordar hoy?"
+    },
+    "compliance_runs_blockers(p_from date, p_to date, p_entity uuid)": {
+      "roles": [],
+      "por_que": "Interna (G14a): los meses sin nómina cerrada"
+    },
+    "compliance_shift(p_day date, p_rule text, p_scope text)": {
+      "roles": [],
+      "por_que": "Interna (G14a): el traslado de un vencimiento por descanso o feriado"
+    },
+    "compliance_start_on()": {
+      "roles": [],
+      "por_que": "Interna (G14a): desde cuándo se generan obligaciones (D36)"
+    },
+    "compliance_sync(p_from date, p_to date)": {
+      "roles": [],
+      "por_que": "Interna (G14a): genera las obligaciones de un rango"
+    },
+    "compliance_modules_enabled()": {
+      "roles": ["authenticated"],
+      "por_que": "Revisión de G14b: las policies de lectura del calendario y las declaraciones piden RRHH y Declaraciones encendidos (solo dice sí o no)"
+    },
+    "compliance_resync_recent()": {
+      "roles": [],
+      "por_que": "Interna (revisión de G14b): pone al día el calendario reciente después de cambiar el régimen o su historia"
+    },
+    "compliance_threshold(p_days_left integer)": {
+      "roles": [],
+      "por_que": "Interna (G14a): el umbral del recordatorio que toca"
+    },
+    "compliance_upsert(p_kind text, p_entity uuid, p_region text, p_employee uuid, p_dates jsonb)": {
+      "roles": [],
+      "por_que": "Interna (G14a): crea o pone al día una obligación"
+    },
+    "compliance_window(p_key text, p_on date, p_scope text, p_year integer, p_digit integer)": {
+      "roles": [],
+      "por_que": "Interna (G14a): la ventana de registro del ministerio según el dígito"
+    },
+    "compliance_withholding_dataset(p_entity uuid, p_from date, p_to date)": {
+      "roles": [],
+      "por_que": "Interna (G14a): las retenciones de relación de dependencia de un periodo"
+    },
+    "entity_has_staff(p_entity uuid, p_from date, p_to date, p_region text)": {
+      "roles": [],
+      "por_que": "Interna (G14a): ¿el RUC tuvo personal en el periodo?"
+    },
+    "entity_holiday_scope(p_entity uuid)": {
+      "roles": [],
+      "por_que": "Interna (G14a): el ámbito de feriados del domicilio del RUC"
+    },
+    "holidays_loaded(p_day date, p_scope text)": {
+      "roles": [],
+      "por_que": "Interna (G14a): ¿están cargados los feriados de ese año y ámbito?"
+    },
+    "is_business_day(p_day date, p_scope text)": {
+      "roles": [],
+      "por_que": "Interna (G14a): día hábil (ni fin de semana ni feriado)"
+    },
+    "legal_digit_value(p_key text, p_on date, p_digit integer)": {
+      "roles": [],
+      "por_que": "Interna (G14a): el valor de un parámetro según el noveno dígito del RUC"
+    },
+    "legal_entity_tax_profile(p_entity uuid, p_on date)": {
+      "roles": [],
+      "por_que": "Interna (G14a): el régimen y «lleva contabilidad» que regían en una fecha"
+    },
+    "compliance_retire(p_ids uuid[], p_note text)": {
+      "roles": [],
+      "por_que": "Interna (G14a): quita lo pendiente que ya no corresponde (o lo deja «no aplica» si tiene comprobante)"
+    },
+    "user_covers_tenant(p_user uuid, p_key text)": {
+      "roles": [],
+      "por_que": "Interna (G14a): ¿esa cuenta tiene el permiso en todas las sucursales? (D31, para los avisos)"
+    },
+    "compliance_reminders_record(p jsonb)": {
+      "roles": [],
+      "por_que": "Interna (G14a): el resultado del último envío de avisos; solo service_role"
+    },
+    "role_permission_branches_for(p_user uuid, p_key text)": {
+      "roles": [],
+      "por_que": "Interna (G07): las sucursales de un permiso por los roles permanentes de una cuenta"
+    },
+    "slip_legal_entity(p_slip uuid)": {
+      "roles": [],
+      "por_que": "Interna (G12): el RUC que pagó un rol (copiado en el rol)"
+    },
+    "entity_accumulates(p_entity uuid, p_which text, p_from date, p_to date, p_region text)": {
+      "roles": [],
+      "por_que": "Interna (G14a): ¿alguien del RUC acumula ese décimo? (si no, no hay pago aparte)"
+    },
+    "save_employee_tax_year(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "El desglose del SRI-GP y lo de antes del sistema de una persona y un año"
+    },
+    "employee_tax_year_detail(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Los datos del IR de una persona en un año, para el formulario"
+    },
+    "save_compliance_template(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "El encabezado del CSV de ejemplo de Salarios en Línea (contabilidad)"
+    },
+    "compliance_filing_export(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Los datos congelados de una declaración aprobada para armar su archivo (con motivo y huella)"
+    },
+    "tax_certificate(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "El formulario 107: el propio o, con nómina, el de cualquiera (anexo aprobado)"
+    },
+    "my_tax_certificates()": {
+      "roles": ["authenticated"],
+      "por_que": "Mi ficha: los años con un formulario 107 disponible"
+    },
+    "compliance_filing_store_file(p_id uuid, p jsonb)": {
+      "roles": [],
+      "por_que": "Interna (G14b): la huella y el contenido del archivo generado; solo service_role"
+    },
+    "employee_tax_year_keys()": {
+      "roles": [],
+      "por_que": "Interna (G14b): las claves de los datos del IR de un año"
+    },
+    "rdep_dataset(p_entity uuid, p_year integer)": {
+      "roles": [],
+      "por_que": "Interna (G14b): cada casilla del anexo RDEP de un RUC y un año"
+    },
+    "mdt_period(p_kind text, p_start date, p_region text)": {
+      "roles": [],
+      "por_que": "Interna (G14b): el periodo de un registro de Salarios en Línea"
+    },
+    "mdt_row(p_employee uuid, p_days numeric, p_amount numeric, p_monthly boolean, p_dependents integer, p_weekly numeric, p_hours numeric)": {
+      "roles": [],
+      "por_que": "Interna (G14b): una fila del CSV de Salarios en Línea"
+    },
+    "mdt_slip_in_scope(p_slip uuid, p_entity uuid, p_region text)": {
+      "roles": [],
+      "por_que": "Interna (revisión de G14b): si un rol es del RUC y la región de un registro de Salarios en Línea"
+    },
+    "mdt_termination_lines(p_employee uuid, p_concepts text[])": {
+      "roles": [],
+      "por_que": "Interna (revisión de G14b): los décimos de las liquidaciones pagadas con su RUC, región y meses"
+    },
+    "mdt_dataset(p_kind text, p_entity uuid, p_start date, p_region text)": {
+      "roles": [],
+      "por_que": "Interna (G14b): las filas del CSV de un registro del ministerio"
+    },
+    "compliance_annual_start(p_kind text, p_year integer, p_region text)": {
+      "roles": [],
+      "por_que": "Interna (G14b): el primer día del periodo que termina un año"
+    },
+    "rdep_current_filing(p_entity uuid, p_year integer)": {
+      "roles": [],
+      "por_que": "Interna (G14b): el anexo vigente (aprobado o presentado) de un RUC y un año"
+    },
+    "ir_exemptions(p_employee uuid, p_age_on date, p_on date)": {
+      "roles": [],
+      "por_que": "Interna (G12): las exoneraciones del IR (la nómina y el anexo RDEP)"
+    },
+    "ir_personal_expense_rebate(p_employee uuid, p_expenses numeric, p_on date, p_dependents_on date)": {
+      "roles": [],
+      "por_que": "Interna (G12): la rebaja por gastos personales (la nómina y el anexo RDEP)"
+    },
+    "save_entity_tax_history(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "El dueño corrige la historia del régimen de un RUC (hasta qué ejercicio rigió), con motivo"
+    },
+    "legal_entity_tax_first_config(p_entity uuid, p_regime text)": {
+      "roles": [],
+      "por_que": "Interna (G14a): ¿es la primera configuración tributaria del RUC? (no deja historia)"
+    },
+    "entity_keeps_books(p_entity uuid, p_year integer)": {
+      "roles": [],
+      "por_que": "Interna (G13, G14a): ¿el RUC llevaba contabilidad en ese ejercicio?"
+    },
+    "employee_contracts(p_employee uuid)": {
+      "roles": [],
+      "por_que": "Interna (G14a): los contratos de una persona (el vigente y los anteriores)"
+    },
+    "staff_spans(p_tenant uuid)": {
+      "roles": [],
+      "por_que": "Interna (G14a): con qué RUC y región estuvo cada persona y entre qué fechas"
+    },
+    "employee_branch_on(p_employee uuid, p_on date)": {
+      "roles": [],
+      "por_que": "Interna (G14a): la sucursal de una persona en una fecha (la historia de traslados)"
+    },
+    "employee_entity_on(p_employee uuid, p_on date)": {
+      "roles": [],
+      "por_que": "Interna (G14a): el RUC de una persona en una fecha (la historia de traslados)"
+    },
+    "platform_watch_overview()": {
+      "roles": ["authenticated"],
+      "por_que": "La bandeja del vigilante y la salud de las fuentes (solo el rol de plataforma)"
+    },
+    "platform_detection_decide(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Revisar, descartar (con nota) o reabrir una detección (solo el rol de plataforma)"
+    },
+    "legal_watch_token_ok(p_token text)": {
+      "roles": [],
+      "por_que": "Del vigilante (G08): el token de Vault; solo service_role"
+    },
+    "legal_watch_sources()": {
+      "roles": [],
+      "por_que": "Del vigilante (G08): las fuentes y el contexto de las validaciones; solo service_role"
+    },
+    "legal_watch_source_result(p jsonb)": {
+      "roles": [],
+      "por_que": "Del vigilante (G08): la foto y la salud de una fuente; solo service_role"
+    },
+    "legal_watch_record(p jsonb)": {
+      "roles": [],
+      "por_que": "Del vigilante (G08): las detecciones de una corrida; solo service_role"
+    },
+    "legal_watch_evidence_stored(p jsonb)": {
+      "roles": [],
+      "por_que": "Del vigilante (G08): la copia privada ya subida; solo service_role"
+    },
+    "legal_watch_evidence_path(p_detection uuid)": {
+      "roles": [],
+      "por_que": "Del vigilante (G08): la ruta de la copia de una detección; solo service_role"
+    },
+    "legal_watch_pending_alerts(p jsonb)": {
+      "roles": [],
+      "por_que": "Del vigilante (G08): lo que falta avisar; solo service_role"
+    },
+    "legal_watch_mark_alerted(p jsonb)": {
+      "roles": [],
+      "por_que": "Del vigilante (G08): marca lo avisado con su issue; solo service_role"
+    },
+    "legal_watch_scheduled_checks(p_on date)": {
+      "roles": [],
+      "por_que": "Del vigilante (G08): lo que se acaba y lo que no llegó (pg_cron y el vigilante)"
+    },
+    "legal_watch_impact(p_keys text[], p_scope text, p_from date)": {
+      "roles": [],
+      "por_que": "Interna (G08): a quién afecta un cambio (solo agregados)"
+    },
+    "legal_watch_upsert_detection(p jsonb)": {
+      "roles": [],
+      "por_que": "Interna (G08): guarda o suma una detección deduplicada"
+    },
+    "legal_watch_business_day(p_year integer, p_month integer, p_n integer)": {
+      "roles": [],
+      "por_que": "Interna (G08): el n-ésimo día hábil de un mes"
+    },
+    "legal_watch_coverage_gaps(p_on date, p_horizon integer)": {
+      "roles": [],
+      "por_que": "Interna (G08): los parámetros de la nómina que se acaban"
+    },
+    "legal_watch_expected_missing(p_on date)": {
+      "roles": [],
+      "por_que": "Interna (G08): los eventos esperados que no llegaron"
+    },
+    "purge_legal_watch_snapshots()": {
+      "roles": [],
+      "por_que": "Interna (G08): la conservación de las fotos de las fuentes (pg_cron)"
+    },
+    "legal_watch_url_ok(p_url text)": {
+      "roles": [],
+      "por_que": "Interna (revisión de G08): ¿el enlace es de un host oficial?"
+    },
+    "legal_watch_evidence_expected(p_sha text)": {
+      "roles": [],
+      "por_que": "Del vigilante (revisión de G08): ¿esa copia respalda una foto o una detección?; solo service_role"
+    },
+    "legal_watch_close_health(p_source text, p_kind text, p_note text)": {
+      "roles": [],
+      "por_que": "Interna (revisión de G08): cierra la alerta de salud de una fuente que volvió"
+    },
+    "legal_watch_payroll_alerts()": {
+      "roles": ["authenticated"],
+      "por_que": "Los valores legales que faltan para la nómina, en RRHH → Nómina (revisión de G08; payroll.review o payroll.approve)"
+    },
+    "accounting_module_enabled()": {
+      "roles": ["authenticated"],
+      "por_que": "G16a: las policies de lectura de contabilidad piden el módulo encendido (solo dice sí o no)"
+    },
+    "acct_overview()": {
+      "roles": ["authenticated"],
+      "por_que": "G16a: el resumen de contabilidad (accounting.view)"
+    },
+    "acct_save_settings(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "G16a: la fecha de inicio de los libros y el método de inventario (el dueño)"
+    },
+    "acct_chart()": {
+      "roles": ["authenticated"],
+      "por_que": "G16a: el plan de cuentas y la cuenta de cada rol (accounting.view)"
+    },
+    "acct_save_account(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "G16a: crear o cambiar una cuenta (accounting.manage)"
+    },
+    "acct_set_role_account(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "G16a: la cuenta de un rol del sistema (accounting.manage)"
+    },
+    "acct_save_manual_entry(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "G16a: un asiento manual o de apertura en borrador (accounting.manage)"
+    },
+    "acct_delete_draft(p_id uuid)": {
+      "roles": ["authenticated"],
+      "por_que": "G16a: borrar un borrador manual (accounting.manage)"
+    },
+    "acct_approve_entries(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "G16a: aprobar asientos con cuatro ojos (accounting.approve)"
+    },
+    "acct_reverse_entry(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "G16a: revertir un asiento manual aprobado (accounting.approve)"
+    },
+    "acct_set_period_status(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "G16a: cerrar o reabrir un mes (accounting.close)"
+    },
+    "acct_entries_list(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "G16a: la lista de asientos (accounting.view)"
+    },
+    "acct_entry_detail(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "G16a: un asiento con sus líneas (accounting.view)"
+    },
+    "acct_journal(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "G16a: el libro diario (accounting.view)"
+    },
+    "acct_ledger(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "G16a: el mayor de una cuenta (accounting.view)"
+    },
+    "acct_trial_balance(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "G16a: el balance de comprobación (accounting.view)"
+    },
+    "acct_seed_chart(p_tenant uuid)": {
+      "roles": [],
+      "por_que": "Interna (G16a): siembra el plan de cuentas provisional de un negocio"
+    },
+    "acct_guard(p_perm text)": {
+      "roles": [],
+      "por_que": "Interna (G16a): permiso, módulo y acuerdo de confidencialidad"
+    },
+    "acct_entity(p_entity uuid)": {
+      "roles": [],
+      "por_que": "Interna (G16a): el RUC pedido o el principal"
+    },
+    "acct_period_closed(p_entity uuid, p_day date)": {
+      "roles": [],
+      "por_que": "Interna (G16a): si un día cae en un mes cerrado"
+    },
+    "acct_entry_totals(p_entry uuid)": {
+      "roles": [],
+      "por_que": "Interna (G16a): el debe, el haber y las líneas de un asiento"
+    },
+    "acct_account_balance(p_account uuid, p_entity uuid, p_to date)": {
+      "roles": [],
+      "por_que": "Interna (G16a): el saldo de una cuenta"
+    },
+    "acct_number_period(p_entity uuid, p_period date)": {
+      "roles": [],
+      "por_que": "Interna (G16a): numera los asientos de un mes al cerrarlo"
+    },
+    "acct_generate(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Contabilidad (G16b): generar los borradores de un rango (accounting.manage)"
+    },
+    "acct_preview(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Contabilidad (G16b): simular un rango sin escribir nada (accounting.manage)"
+    },
+    "acct_classify_source(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Contabilidad (G16b): a qué cuenta va un gasto, un movimiento de caja o una compra (accounting.manage)"
+    },
+    "acct_classification_list()": {
+      "roles": ["authenticated"],
+      "por_que": "Contabilidad (G16b): lo que espera clasificación (accounting.view)"
+    },
+    "acct_statements(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Contabilidad (G16b): los estados financieros (accounting.view)"
+    },
+    "acct_reconciliation(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Contabilidad (G16b): las conciliaciones de un mes (accounting.view)"
+    },
+    "acct_close_year(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Contabilidad (G16b): el borrador del cierre del ejercicio (accounting.close)"
+    },
+    "order_tax_lines(p_order uuid, p_on date)": {
+      "roles": [],
+      "por_que": "Interna (G16b, C2): el IVA por línea de un pedido, para la factura y los libros"
+    },
+    "expense_amount_between(p_expense uuid, p_from date, p_to date)": {
+      "roles": [],
+      "por_que": "Interna (G16b): el gemelo SQL de amountOnDay"
+    },
+    "acct_first_open_day(p_entity uuid, p_day date)": {
+      "roles": [],
+      "por_que": "Interna (G16b): el primer día abierto desde una fecha"
+    },
+    "acct_upsert_auto_entry(p_entity uuid, p_family text, p_key text, p_date date, p_branch uuid, p_memo text)": {
+      "roles": [],
+      "por_que": "Interna (G16b): el borrador automático de una clave"
+    },
+    "acct_rebuild_entry_lines(p_entry uuid)": {
+      "roles": [],
+      "por_que": "Interna (G16b): las líneas de un borrador automático desde sus orígenes"
+    },
+    "acct_sync_source(p_entity uuid, p_type text, p_id text, p_t jsonb, p_lines jsonb)": {
+      "roles": [],
+      "por_que": "Interna (G16b): el motor de diferencias de un origen"
+    },
+    "acct_revenue_role(p_kind text, p_rate_code text)": {
+      "roles": [],
+      "por_que": "Interna (G16b): el rol de ingresos de una línea de venta"
+    },
+    "acct_order_target(p_order uuid)": {
+      "roles": [],
+      "por_que": "Interna (G16b): lo que debería haber en los libros de una venta"
+    },
+    "acct_driver_cost_target(p_order uuid)": {
+      "roles": [],
+      "por_que": "Interna (G16b): el costo de un motorizado"
+    },
+    "acct_source_account(p_type text, p_id uuid)": {
+      "roles": [],
+      "por_que": "Interna (G16b): la cuenta elegida para un origen"
+    },
+    "acct_cash_movement_target(p_id uuid)": {
+      "roles": [],
+      "por_que": "Interna (G16b): un movimiento de caja"
+    },
+    "acct_cash_close_target(p_session uuid)": {
+      "roles": [],
+      "por_que": "Interna (G16b): la diferencia del cierre de un turno"
+    },
+    "acct_purchase_target(p_id uuid)": {
+      "roles": [],
+      "por_que": "Interna (G16b): una compra del restaurante"
+    },
+    "acct_expense_target(p_id text)": {
+      "roles": [],
+      "por_que": "Interna (G16b): un gasto fijo de un mes"
+    },
+    "acct_payroll_target(p_id text)": {
+      "roles": [],
+      "por_que": "Interna (G16b): una nómina cerrada de un RUC"
+    },
+    "acct_termination_target(p_id uuid)": {
+      "roles": [],
+      "por_que": "Interna (G16b): una salida aprobada"
+    },
+    "acct_profit_sharing_target(p_id uuid)": {
+      "roles": [],
+      "por_que": "Interna (G16b): las utilidades aprobadas de un ejercicio"
+    },
+    "acct_source_target(p_type text, p_id text)": {
+      "roles": [],
+      "por_que": "Interna (G16b): el origen que toca, o la reversión de uno borrado"
+    },
+    "acct_sync_one(p_type text, p_id text, p_defer boolean)": {
+      "roles": [],
+      "por_que": "Interna (G16b): un origen en los libros de su RUC"
+    },
+    "acct_generate_core(p_from date, p_to date, p_after text, p_limit integer)": {
+      "roles": [],
+      "por_que": "Interna (G16b): los orígenes de un rango, uno por uno"
+    },
+    "acct_generate_scheduled()": {
+      "roles": [],
+      "por_que": "Interna (G16b): la corrida de cada madrugada (pg_cron accounting-daily)"
+    },
+    "acct_before_close(p_entity uuid, p_period date, p_end date)": {
+      "roles": [],
+      "por_que": "Interna (G16a/G16b): lo que se hace antes de cerrar un mes"
+    },
+    "acct_role_balance(p_entity uuid, p_role text, p_to date)": {
+      "roles": [],
+      "por_que": "Interna (G16b): el saldo aprobado de un rol"
+    },
+    "acct_role_movement(p_entity uuid, p_role text, p_from date, p_to date)": {
+      "roles": [],
+      "por_que": "Interna (G16b): el movimiento aprobado de un rol"
+    },
+    "asset_overview()": {
+      "roles": ["authenticated"],
+      "por_que": "Activos fijos (G15a): el resumen, los meses cerrados y los catálogos (assets.view)"
+    },
+    "asset_list(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Activos fijos (G15a): la lista de bienes con sus filtros (assets.view)"
+    },
+    "asset_detail(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Activos fijos (G15a): un bien con su calendario, su historia y sus documentos (assets.view)"
+    },
+    "asset_save(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Activos fijos (G15a): crear o cambiar un bien (assets.manage)"
+    },
+    "asset_category_save(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Activos fijos (G15a): una categoría con su clase fiscal (assets.manage)"
+    },
+    "asset_settings_save(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Activos fijos (G15a): el primer mes, la tarifa del diferido y el umbral (assets.manage)"
+    },
+    "asset_close_month(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Activos fijos (G15a): cerrar la depreciación de un mes (assets.close)"
+    },
+    "asset_dispose(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Activos fijos (G15b): dar de baja un bien (assets.manage)"
+    },
+    "asset_document_prepare(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Activos fijos (G15b): la ficha y la ruta de un documento antes de subirlo (assets.manage)"
+    },
+    "asset_document_finalize_authorize(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Activos fijos (G15b): la Edge Function pregunta si puede cerrar la subida (assets.manage)"
+    },
+    "asset_document_release(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Activos fijos (G15b): el dueño libera un documento revisado (interino hasta DR37)"
+    },
+    "asset_document_open(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Activos fijos (G15b): abrir un documento con motivo y huella (assets.view)"
+    },
+    "asset_document_discard(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Activos fijos (G15b): descartar un documento subido por error (assets.manage)"
+    },
+    "asset_close_year(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Activos fijos (G15b): el cierre del ejercicio con el impuesto diferido (assets.close)"
+    },
+    "asset_reports(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Activos fijos (G15b): el movimiento, la conciliación y la base municipal (assets.view)"
+    },
+    "asset_count_start(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Activos fijos (G15b): empezar la toma física (assets.manage)"
+    },
+    "asset_count_scan(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Activos fijos (G15b): marcar un bien visto en la toma (assets.manage)"
+    },
+    "asset_count_close(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Activos fijos (G15b): cerrar la toma y marcar faltantes (assets.manage)"
+    },
+    "asset_count_detail(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Activos fijos (G15b): la toma abierta y las últimas (assets.view)"
+    },
+    "asset_document_finalize(p_id uuid, p jsonb)": {
+      "roles": [],
+      "por_que": "Activos fijos (G15b): solo la Edge Function cierra una subida con la huella del archivo; solo service_role"
+    },
+    "asset_documents_to_remove(p_limit integer)": {
+      "roles": [],
+      "por_que": "Activos fijos (G15b): lo que receipt-cleanup borra del bucket; solo service_role"
+    },
+    "asset_documents_mark_removed(p_ids uuid[])": {
+      "roles": [],
+      "por_que": "Activos fijos (G15b): receipt-cleanup marca lo borrado; solo service_role"
+    },
+    "asset_seed_categories(p_tenant uuid)": {
+      "roles": [],
+      "por_que": "Interna (G15a): las categorías de arranque de un negocio"
+    },
+    "asset_guard(p_perm text)": {
+      "roles": [],
+      "por_que": "Interna (G15a): permiso para todo el negocio y módulo encendido"
+    },
+    "asset_cap_pct(p_class text, p_on date)": {
+      "roles": [],
+      "por_que": "Interna (G15a): el tope anual del SRI de una clase fiscal (G07)"
+    },
+    "asset_first_period(p_available date)": {
+      "roles": [],
+      "por_que": "Interna (G15a): el primer mes que se deprecia"
+    },
+    "asset_schedule(p_asset uuid)": {
+      "roles": [],
+      "por_que": "Interna (G15a): el calendario completo de un bien"
+    },
+    "asset_balances(p_to date)": {
+      "roles": [],
+      "por_que": "Interna (G15a): lo acumulado de cada bien (apertura más meses cerrados)"
+    },
+    "asset_year_ready(p_year integer)": {
+      "roles": [],
+      "por_que": "Interna (lote 4, p3): el ejercicio de Activos se puede cerrar (diciembre cerrado en la depreciación); la usan asset_close_year y asset_reports"
+    },
+    "asset_seed_accounts(p_tenant uuid)": {
+      "roles": [],
+      "por_que": "Interna (G15b): las cuentas de activos que faltan en un plan"
+    },
+    "acct_depreciation_target(p_period uuid)": {
+      "roles": [],
+      "por_que": "Interna (G15b): la depreciación de un mes en los libros"
+    },
+    "acct_asset_event_target(p_id text)": {
+      "roles": [],
+      "por_que": "Interna (G15b): una baja o el impuesto diferido en los libros"
+    },
+    "asset_period_lines(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Activos fijos (G15a): las líneas de un mes cerrado (assets.view)"
+    },
+    "mkt_customer_insights(p_from text, p_to text, p_filters jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Marketing (H19): quién pide qué, cada cuánto y qué día, solo con consentimiento (admin)"
+    },
+    "mkt_top_customers_by_item(p_from text, p_to text, p_filters jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Marketing (H19): los clientes que más compran cada plato (admin)"
+    },
+    "mkt_customer_weekday_regularity(p_from text, p_to text, p_filters jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Marketing (H19): quién viene casi siempre el mismo día (admin)"
+    },
+    "mkt_person_orders(p_from date, p_to date, p_filters jsonb)": {
+      "roles": [],
+      "por_que": "Interna (H19): los pedidos de quienes dieron el consentimiento, posteriores a darlo"
+    },
+    "mkt_people_guard(p_from text, p_to text, p_filters jsonb)": {
+      "roles": [],
+      "por_que": "Interna (H19): admin, filtros válidos y el programa encendido"
+    },
+    "mkt_frequent_min()": {
+      "roles": [],
+      "por_que": "Interna (H19): el umbral de cliente frecuente de Configuración → Marketing"
+    },
+    "mkt_sales_by_zone(p_from text, p_to text, p_filters jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Marketing (H20): el mapa de sectores con los filtros, sin puntos individuales y con k ≥ 3 (admin)"
+    },
+    "mkt_zone_stats(p_from text, p_to text)": {
+      "roles": ["authenticated"],
+      "por_que": "Marketing (H20): la comparativa por sector desde la vista materializada (admin)"
+    },
+    "mkt_refresh_zone_stats()": {
+      "roles": ["authenticated"],
+      "por_que": "Marketing (H20): refrescar a pedido los agregados por sector (admin)"
+    },
+    "refresh_zone_daily_stats()": {
+      "roles": [],
+      "por_que": "Interna (H20): refresca zone_daily_stats; la llama el cron zone-stats-daily"
+    },
+    "customers_search(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Gerencia → Clientes (G06): buscar clientes registrados por nombre, correo, teléfono o cédula (customers.view)"
+    },
+    "customer_record(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Gerencia → Clientes (G06): la ficha de un cliente a partir de sus pedidos; deja huella con el motivo (customers.view)"
+    },
+    "authority_requests_list()": {
+      "roles": ["authenticated"],
+      "por_que": "Gerencia → Clientes (G06): los requerimientos de autoridad con sus entregas (customers.view)"
+    },
+    "authority_request_save(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Gerencia → Clientes (G06): registrar o corregir el oficio de una autoridad (customers.export)"
+    },
+    "authority_request_decide(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Gerencia → Clientes (G06): aprobar o rechazar un requerimiento (customers.export + MFA)"
+    },
+    "authority_request_export(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Gerencia → Clientes (G06): el archivo limitado a los titulares y al periodo pedidos, con su huella (customers.export + MFA)"
+    },
+    "authority_request_deliver(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Gerencia → Clientes (G06): registrar la entrega con la huella del archivo (customers.export + MFA)"
+    },
+    "authority_file_prepare(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Gerencia → Clientes (G06): la fila y la ruta del oficio antes de subirlo (customers.export); la Edge Function firma la subida"
+    },
+    "authority_file_finalize_authorize(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Gerencia → Clientes (G06): confirma a la Edge Function que ese oficio espera su archivo (customers.export)"
+    },
+    "authority_file_release(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Gerencia → Clientes (G06): el dueño libera el oficio revisado (interino hasta DR37)"
+    },
+    "authority_file_open(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Gerencia → Clientes (G06): abrir el oficio liberado con motivo; deja huella (customers.view)"
+    },
+    "customers_guard(p_perm text, p_mfa boolean)": {
+      "roles": [],
+      "por_que": "Interna (G06): el permiso de Gerencia → Clientes y, si se pide, el segundo factor (aal2)"
+    },
+    "digits_only(p text)": {
+      "roles": [],
+      "por_que": "Interna (G06): solo los dígitos de un teléfono o una cédula, para comparar"
+    },
+    "authority_subjects_error(p jsonb)": {
+      "roles": [],
+      "por_que": "Interna (G06): valida los titulares de un requerimiento"
+    },
+    "authority_subject_data(p_profile uuid, p_phone text, p_identification text, p_from date, p_to date)": {
+      "roles": [],
+      "por_que": "Interna (G06; F-371): lo que existe de un titular dentro del periodo pedido, también por la cédula o el RUC de su factura"
+    },
+    "authority_file_finalize(p_id uuid, p jsonb)": {
+      "roles": [],
+      "por_que": "Solo service_role (G06): la Edge Function cierra la subida del oficio con su huella"
+    },
+    "authority_files_to_remove(p_limit integer)": {
+      "roles": [],
+      "por_que": "Solo service_role (G06): los oficios descartados o a medio subir que receipt-cleanup borra del bucket"
+    },
+    "authority_files_mark_removed(p_ids uuid[])": {
+      "roles": [],
+      "por_que": "Solo service_role (G06): marca los oficios ya borrados del bucket"
+    },
+    "adjust_stock(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Inventario (H34): el ajuste a mano (la cantidad real) o la merma, con motivo; un movimiento con su costo (admin o inventory.manage)"
+    },
+    "inventory_movements_list(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Inventario (H34): el libro de movimientos con filtros (admin, inventory.view, inventory.manage desde DR34 o finance.view)"
+    },
+    "inventory_valuation()": {
+      "roles": ["authenticated"],
+      "por_que": "Inventario (H34): el inventario valorado al costo promedio (admin, inventory.view, inventory.manage desde DR34 o finance.view)"
+    },
+    "inventory_production_possible(p_weeks integer)": {
+      "roles": ["authenticated"],
+      "por_que": "Inventario → Producción posible y la tarjeta de Finanzas → Resumen (D48, F-307): la de todo el negocio (la guardia de inventory_valuation en todo el negocio); desde D117 llama a la de dos argumentos con la sucursal en null"
+    },
+    "inventory_production_possible(p_weeks integer, p_branch uuid)": {
+      "roles": ["authenticated"],
+      "por_que": "Inventario → Producción posible y la tarjeta de Finanzas → Resumen (D48, F-307): lo que se vendería con el stock de hoy siguiendo la mezcla de ventas, sin IVA; sin sucursal, la guardia de inventory_valuation en todo el negocio; con sucursal (D117), el permiso en esa sucursal"
+    },
+    "inventory_apply(p_item uuid, p_kind text, p_qty numeric, p_unit_cost numeric, p_order uuid, p_purchase uuid, p_reason text, p_at timestamp with time zone, p_branch uuid, p_transfer uuid)": {
+      "roles": [],
+      "por_que": "Interna (H34; D117 por sucursal): la única puerta que mueve el stock; la usan las compras, create_order, los triggers de pedidos, adjust_stock y transfer_stock"
+    },
+    "inventory_branch_quantity(p_item uuid, p_branch uuid)": {
+      "roles": [],
+      "por_que": "Interna (D117): el saldo de un insumo en una sucursal, para quien ya tiene el insumo bloqueado"
+    },
+    "inventory_view_branches()": {
+      "roles": ["authenticated"],
+      "por_que": "D117: las sucursales cuyo inventario ve la sesión; la usan las policies de inventory_stock e inventory_movements (por eso authenticated) y solo responde lo de quien llama"
+    },
+    "transfer_stock(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "D117: Inventario → Trasladar entre dos sucursales de la misma entidad; el dueño o inventory.manage en las dos; el cliente recibe forbidden"
+    },
+    "set_stock_minimum(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "D117: el mínimo propio de una sucursal; el dueño o inventory.manage en ella; el cliente recibe forbidden"
+    },
+    "my_inventory_branches()": {
+      "roles": ["authenticated"],
+      "por_que": "D117: las sucursales del selector de Inventario (las que la sesión ve y administra); el cliente recibe forbidden"
+    },
+    "inventory_branch_stock(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "D117: el catálogo con la cantidad, el promedio y el mínimo de una sucursal (o del negocio, solo con permiso en todo el negocio); el cliente recibe forbidden"
+    },
+    "my_purchase_branches()": {
+      "roles": ["authenticated"],
+      "por_que": "D117: las sucursales de «Nueva compra» (las no cerradas donde la sesión tiene expenses.manage o inventory.manage, la regla de register_purchase); el cliente recibe forbidden"
+    },
+    "acct_inventory_day_target(p_id text)": {
+      "roles": [],
+      "por_que": "Interna (H34): el costo de ventas de un día para los libros (método perpetuo)"
+    },
+    "finance_pnl(p_from date, p_to date)": {
+      "roles": ["authenticated"],
+      "por_que": "Finanzas (H35): el estado de resultados de gestión por mes (dueño o finance.view)"
+    },
+    "finance_losses(p_from date, p_to date)": {
+      "roles": ["authenticated"],
+      "por_que": "P5b: las pérdidas (rehechos, cortesías, quitados y anulados) por tipo, plato, motivo y turno (dueño o finance.view)"
+    },
+    "mkt_dish_quality(p_from text, p_to text, p_filters jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "P5b: los platos con más correcciones o devoluciones, solo agregados; solo admin por dentro"
+    },
+    "finance_dish_margin(p_from date, p_to date)": {
+      "roles": ["authenticated"],
+      "por_que": "Finanzas (H35): el margen por plato con el costo de la receta al promedio (dueño o finance.view)"
+    },
+    "finance_cashflow(p_from date, p_to date)": {
+      "roles": ["authenticated"],
+      "por_que": "Finanzas (H35): el flujo de caja diario, por cobrar, por pagar y el saldo proyectado (dueño o finance.view); desde D73, con las devoluciones de pedidos el día que salen y la nómina cerrada como salida estimada"
+    },
+    "save_budget(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Finanzas (H35): el presupuesto del mes por rubro (dueño o expenses.manage)"
+    },
+    "finance_budget_report(p_month date)": {
+      "roles": ["authenticated"],
+      "por_que": "Finanzas (H35): presupuesto vs real y punto de equilibrio del mes (dueño o finance.view)"
+    },
+    "finance_projection(p_month date)": {
+      "roles": ["authenticated"],
+      "por_que": "Finanzas (H35): la proyección del mes por día de la semana (dueño o finance.view)"
+    },
+    "finance_household(p_from date, p_to date)": {
+      "roles": ["authenticated"],
+      "por_que": "Finanzas (H35): el hogar del dueño mes a mes frente al resultado (dueño o finance.view)"
+    },
+    "finance_sales_heatmap(p_from text, p_to text, p_filters jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "D49 (pedido 5b): el mapa de calor de ventas de Finanzas → Cuándo vendo; finance_guard por dentro (dueño o finance.view); el cliente recibe forbidden"
+    },
+    "finance_guard(p_manage boolean)": {
+      "roles": [],
+      "por_que": "Interna (H35): el permiso de Finanzas (finance.view) o de los presupuestos (expenses.manage)"
+    },
+    "finance_months_error(p_from date, p_to date)": {
+      "roles": [],
+      "por_que": "Interna (H35): valida un rango de hasta 13 meses"
+    },
+    "finance_vat_between(p_from date, p_to date)": {
+      "roles": [],
+      "por_que": "Interna (H35): el IVA incluido en las ventas de cada día con la regla de la factura"
+    },
+    "finance_sale_tax_lines(p_from date, p_to date)": {
+      "roles": [],
+      "por_que": "Interna (D119): cada línea vendida con su base y su IVA, la regla de la factura; la usan finance_vat_between y finance_dish_margin"
+    },
+    "save_menu_item_components(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Carta (H28): reemplaza los ingredientes personalizables de un plato (dueño o menu.manage)"
+    },
+    "save_menu_item_allergens(p_menu_item_id uuid, p_allergens text[])": {
+      "roles": ["authenticated"],
+      "por_que": "Carta (F-54, 8.2): reemplaza los alérgenos de un plato en una transacción, con su registro (dueño o menu.manage)"
+    },
+    "order_item_modifiers_error(p_menu_item uuid, p_mods jsonb)": {
+      "roles": [],
+      "por_que": "Interna (H28): valida los cambios de ingredientes de una línea contra el plato"
+    },
+    "save_menu_item_model(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Carta (H29): guarda o reemplaza el modelo 3D de un plato (dueño o menu.manage)"
+    },
+    "delete_menu_item_model(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Carta (H29): quita el modelo 3D de un plato (dueño o menu.manage)"
+    },
+    "automation_catalog()": {
+      "roles": [],
+      "por_que": "Interna (2.5): el catálogo de las tareas de pg_cron (tipo, si se pausan, forma del horario)"
+    },
+    "automation_schedule_ok(p_kind text, p_schedule text)": {
+      "roles": [],
+      "por_que": "Interna (2.5): la forma estricta de un horario por tipo; la usa set_automation"
+    },
+    "recent_strong_auth(p_max_age_seconds integer)": {
+      "roles": [],
+      "por_que": "Interna (2.5, SECURITY DEFINER): aal2, en amr una contraseña y un código TOTP de los últimos minutos y, en auth.sessions y auth.mfa_factors, que el código salió de la app TOTP más vieja de la persona, registrada hace más de 24 horas; la llaman las RPC que cambian automatizaciones, el IVA y valores legales"
+    },
+    "list_automations()": {
+      "roles": ["authenticated"],
+      "por_que": "Configuración → Automatizaciones (2.5): solo el dueño, por dentro (is_admin)"
+    },
+    "set_automation(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Configuración → Automatizaciones (2.5): solo el dueño, con reautenticación fuerte y motivo, por dentro"
+    },
+    "reauth_required()": {
+      "roles": [],
+      "por_que": "Interna (2.5): la respuesta única {ok:false, error:reauth_required, message} de toda RPC que exige recent_strong_auth"
+    },
+    "confirm_payment(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Cobrar (3.3): payments.confirm en la sucursal del pedido (el dueño pasa), con el comprobante elegido y el tope de consumidor final; el cliente recibe forbidden. Desde 3.3 es el único camino del cobro (el PATCH lo rechaza orders_action_guard)"
+    },
+    "revert_payment(p jsonb)": {
+      "roles": ["authenticated"],
+      "por_que": "Desde P4c (F-30) solo avisa: responde revert_request_required (revertir va por request_revert y decide_refund); se deja para los clientes viejos"
+    },
+    "order_has_invoice(p_order uuid)": {
+      "roles": ["authenticated"],
+      "por_que": "3.4: sí o no, si un pedido ya tiene su factura de venta, sin datos del comprador; la consulta el guardián del PATCH (SECURITY INVOKER, no ve electronic_invoices por RLS). Un uuid de pedido no se adivina"
+    },
+    "order_kitchen_next(p_status order_status, p_type order_type)": {
+      "roles": ["authenticated"],
+      "por_que": "D52 (F-263): el paso siguiente de la cocina por tipo de pedido, la misma tabla de nextKitchen de la tarjeta (un literal, no lee datos); la exige el guardián del PATCH (orders_action_guard, SECURITY INVOKER), que corre como authenticated"
+    },
+    "recent_password_auth(p_max_age_seconds integer)": {
+      "roles": [],
+      "por_que": "Interna (3.4, SECURITY DEFINER): en amr una contraseña de los últimos minutos y la sesión del JWT viva en auth.sessions; la llaman las acciones con autorización (desde P4) y, desde P4c, decide_refund para revertir un cobro (antes, revert_payment)"
+    },
+    "password_reauth_required()": {
+      "roles": [],
+      "por_que": "Interna (3.4): la respuesta única {ok:false, error:password_required, message} de toda RPC que exige recent_password_auth"
+    },
+    "order_reason_ok(p_action text, p_code text, p_note text)": {
+      "roles": [],
+      "por_que": "Interna (3.4): el motivo es de la lista de esa acción (order_action_reasons) y la nota cumple"
+    },
+    "sri_final_consumer_cap(p_branch uuid)": {
+      "roles": [],
+      "por_que": "Interna (3.3): el tope de consumidor final de la sucursal (Configuración → Facturación)"
+    },
+    "sri_buyer_required(p_branch uuid, p_amount numeric)": {
+      "roles": [],
+      "por_que": "Interna (3.3): con Facturación encendida, ¿el importe de la factura pasa del tope de consumidor final? (revisión de P2: el importe, no orders.total)"
+    },
+    "sri_invoice_amount(p_branch uuid, p_lines jsonb, p_fee numeric)": {
+      "roles": [],
+      "por_que": "Interna (revisión de P2): el importe que sumaría la factura de unas líneas y una tarifa de envío (base e IVA por línea, la cuenta de prepare_invoice; F-136: el servicio lo suma sri_order_invoice_amount desde el pedido); la usa create_order antes de guardar el pedido"
+    },
+    "sri_order_invoice_amount(p_order uuid)": {
+      "roles": [],
+      "por_que": "Interna (revisión de P2): sri_invoice_amount con las líneas y el envío de un pedido guardado; la usan confirm_payment y get_charge_rule"
+    },
+    "service_charge_pct(p_branch uuid)": {
+      "roles": [],
+      "por_que": "Interna (F-136): el porcentaje de servicio del emisor de la sucursal (0 si no hay)"
+    },
+    "sri_lines_totals(p_branch uuid, p_lines jsonb, p_fee numeric)": {
+      "roles": [],
+      "por_que": "Interna (F-136): la base y el IVA por línea de unas líneas y el envío, la misma cuenta de prepare_invoice; de ella salen el importe de la factura y el servicio"
+    },
+    "order_lines_service(p_branch uuid, p_order_type text, p_lines jsonb)": {
+      "roles": [],
+      "por_que": "Interna (F-136): el 10 % de servicio de unas líneas, solo en el local (restaurante y reserva); la usa create_order"
+    },
+    "order_service_share(p_order uuid, p_menu_item uuid, p_qty numeric, p_amount numeric)": {
+      "roles": [],
+      "por_que": "Interna (F-136): la parte del servicio de un plato que se quita o se mueve, proporcional a su base"
+    },
+    "get_charge_rule(p_order uuid)": {
+      "roles": ["authenticated"],
+      "por_que": "Cuadro «Cobrar» (revisión de P2): el tope de la sucursal del pedido y el importe de su factura, la misma regla de confirm_payment; el dueño o payments.confirm en esa sucursal, el cliente recibe forbidden; sin datos del comprador"
+    },
+    "quote_service_charge(p_order_type text, p_lines jsonb, p_branch uuid)": {
+      "roles": ["authenticated"],
+      "por_que": "F-257 (D74): «Nueva orden» → «Cobrar» pide a la base el servicio de sus líneas (order_lines_service, la regla de create_order) antes de crear el pedido cobrado; el dueño u orders.create en la sucursal por dentro, el cliente recibe forbidden; no escribe nada"
+    },
+    "billing_required_response(p_branch uuid, p_public boolean)": {
+      "roles": [],
+      "por_que": "Interna (3.3): la respuesta única {ok:false, error:billing_required, message} con el tope de la sucursal"
+    },
+    "order_mark_paid(p_order uuid, p_method text, p_provider_ref text)": {
+      "roles": [],
+      "por_que": "Interna (3.3): la marca de cobrado que comparten confirm_payment y, en 3b, PayPhone (service_role)"
+    },
+    "void_purchase(p_purchase_id uuid, p_reason text)": {
+      "roles": ["authenticated"],
+      "por_que": "R6b-2: el dueño, o quien administra los gastos o lleva el inventario (DR34), por dentro; anula una compra del local con su motivo y devuelve su stock (las del hogar, solo el dueño)"
+    },
+    "void_expense(p_id uuid, p_reason text)": {
+      "roles": ["authenticated"],
+      "por_que": "R6b-2: el dueño o quien administra los gastos (DR34) por dentro; anula un gasto fijo del local con su motivo (los del hogar, solo el dueño)"
+    },
+    "end_expense(p_id uuid, p_last_day date)": {
+      "roles": ["authenticated"],
+      "por_que": "R6b-2: el dueño o quien administra los gastos (DR34) por dentro; fija el último día de un gasto fijo del local (los del hogar, solo el dueño)"
+    },
+    "mkt_archive_query(p_id uuid, p_archived boolean)": {
+      "roles": ["authenticated"],
+      "por_que": "R6b-2: solo admin por dentro; archiva o restaura una consulta guardada"
+    },
+    "ai_translation_cap_max()": {
+      "roles": [],
+      "por_que": "Interna (B7.1): lo más que se fija para la traducción en un mes (0,50 USD); la usan validate_app_setting y ai_translation_cap"
+    },
+    "ai_translation_cap()": {
+      "roles": [],
+      "por_que": "Interna (B7.1): el tope del mes de la traducción; la usan ai_reserve, jobs_dispatch y translation_queue_status"
+    },
+    "ai_translation_spent_this_month()": {
+      "roles": [],
+      "por_que": "Interna (B7.1): lo gastado este mes en el paso translate; la usan ai_reserve, jobs_dispatch y translation_queue_status"
+    },
+    "translation_targets()": {
+      "roles": [],
+      "por_que": "Interna (B7.1): los seis idiomas a los que se traduce (LOCALES menos el español)"
+    },
+    "translation_clean(p text)": {
+      "roles": [],
+      "por_que": "Interna (B7.1): recorta como trim() del panel, para que las huellas coincidan"
+    },
+    "translation_fingerprint(p text)": {
+      "roles": [],
+      "por_que": "Interna (B7.1): la huella FNV-1a del español (la de sourceFingerprint del panel)"
+    },
+    "translation_option_field(p_key text)": {
+      "roles": [],
+      "por_que": "Interna (B7.1): el campo opt_<clave> de la traducción del nombre de una opción"
+    },
+    "translation_engine()": {
+      "roles": [],
+      "por_que": "Interna (B7.1): browser_free o ai, según app_settings"
+    },
+    "translation_field_state(p_source text, p_text text, p_mark text)": {
+      "roles": [],
+      "por_que": "Interna (B7.1): el estado de un campo en un idioma (el de fieldState del panel)"
+    },
+    "translation_name_missing(p_tr jsonb)": {
+      "roles": [],
+      "por_que": "Interna (B7.1): si a un ingrediente o una categoría le falta el nombre en algún idioma"
+    },
+    "translation_compact(p jsonb)": {
+      "roles": [],
+      "por_que": "Interna (B7.1): quita los idiomas vacíos de unas traducciones"
+    },
+    "translation_item_sources(p_item jsonb)": {
+      "roles": [],
+      "por_que": "Interna (B7.1): el español de cada campo que se traduce de un plato"
+    },
+    "translation_from_api()": {
+      "roles": [],
+      "por_que": "Interna (B7.1): si escribe la API y no translation_apply; la usan los disparadores de la cola"
+    },
+    "translation_supersede(p_entity text, p_id text, p_field text, p_keep_text text)": {
+      "roles": [],
+      "por_que": "Interna (B7.1): deja de lado lo pendiente de un campo que ya no hace falta"
+    },
+    "translation_enqueue(p_entity text, p_id text, p_field text, p_text text)": {
+      "roles": [],
+      "por_que": "Interna (B7.1): encola un texto con el motor ai; la llaman los disparadores y translation_retry_failed"
+    },
+    "translation_queue_item(p_id text, p_sources jsonb, p_tr jsonb, p_auto jsonb)": {
+      "roles": [],
+      "por_que": "Interna (B7.1): encola los campos de un plato con algo que traducir y dice si quedan trabajos abiertos"
+    },
+    "translation_jobs_claim(p_limit integer)": {
+      "roles": [],
+      "por_que": "Interna (B7.1): solo service_role (la Edge Function translate) toma trabajos de la cola"
+    },
+    "translation_job_fail(p jsonb)": {
+      "roles": [],
+      "por_que": "Interna (B7.1): solo service_role devuelve a la cola lo que no pudo traducir"
+    },
+    "translation_apply_dish(p_job translation_jobs, p_lang text, p_spanish text, p_texts jsonb)": {
+      "roles": [],
+      "por_que": "Interna (B7.1): aplica la traducción de un campo de un plato; la llama translation_apply"
+    },
+    "translation_apply_component(p_job translation_jobs, p_lang text, p_spanish text, p_texts jsonb)": {
+      "roles": [],
+      "por_que": "Interna (B7.1): aplica la traducción del nombre de un ingrediente; la llama translation_apply"
+    },
+    "translation_apply_category(p_job translation_jobs, p_lang text, p_spanish text, p_texts jsonb)": {
+      "roles": [],
+      "por_que": "Interna (B7.1): aplica la traducción del nombre de una categoría; la llama translation_apply"
+    },
+    "translation_apply(p jsonb)": {
+      "roles": [],
+      "por_que": "Interna (B7.1): solo service_role escribe lo que tradujo la IA, si el español no cambió"
+    },
+    "translation_queue_status()": {
+      "roles": ["authenticated"],
+      "por_que": "B7.8: solo el dueño por dentro; cuánto hay en la cola, lo fallido y el gasto del mes"
+    },
+    "translation_retry_failed()": {
+      "roles": ["authenticated"],
+      "por_que": "B7.8: solo el dueño por dentro; vuelve a la cola lo que falló o la IA no pudo traducir"
+    }
+  }
+}

@@ -1,0 +1,76 @@
+name: Respaldo nocturno
+
+# Copia cifrada de la base de producción cada noche (R38, docs/08, «Respaldo nocturno»).
+# Supabase en plan gratis no guarda respaldos descargables: este es el único.
+# Solo lee la base (pg_dump por el pooler) y cifra con la llave PÚBLICA del
+# dueño (variable RESPALDO_DESTINATARIO); la privada vive fuera de GitHub, así
+# que quien vea el artefacto o este flujo no puede abrir el respaldo.
+# Si falla, GitHub avisa por correo a la cuenta dueña del repositorio.
+#
+# Minutos: ~3 por noche, unos 90 al mes (docs/08, «Calidad y CI»). Si el mes
+# se queda sin minutos (pasó el 13-oct-2026), las corridas fallan hasta el día
+# 1 y después vuelven solas, sin tocar nada. Mientras tanto existe además el
+# respaldo nocturno LOCAL: el mismo volcado cifrado en la laptop del dueño, con
+# el Programador de tareas de Windows a las 03:00 (fila 1.2 del plan de la
+# fase 2; docs/08, «Respaldo nocturno de la base»).
+
+on:
+  schedule:
+    - cron: "0 8 * * *" # 03:00 en Quito (UTC−5)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: respaldo
+  cancel-in-progress: false
+
+jobs:
+  respaldo:
+    name: Volcar, comprobar y cifrar
+    runs-on: ubuntu-latest
+    # B9.3 (partes 5 y 8): el secreto SUPABASE_DB_URL va en el Environment
+    # «produccion», que solo deja correr desde main (lo configura el dueño:
+    # docs/dueno/guias/revisar-paneles-de-cuentas.md). Mientras siga como
+    # secreto del repositorio, esta línea no cambia nada.
+    environment: produccion
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # Misma versión que la CI; lee supabase/config.toml para usar pg_dump 17.
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 2.120.0
+      - name: Volcar roles, esquema, datos y extras (solo lectura)
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          DIR: ${{ runner.temp }}/respaldo
+        run: |
+          test -n "$SUPABASE_DB_URL" || { echo "::error::Falta el secreto SUPABASE_DB_URL (docs/08, «Respaldo nocturno»)"; exit 1; }
+          mkdir -p "$DIR"
+          supabase db dump --db-url "$SUPABASE_DB_URL" -f "$DIR/roles.sql" --role-only
+          supabase db dump --db-url "$SUPABASE_DB_URL" -f "$DIR/schema.sql"
+          supabase db dump --db-url "$SUPABASE_DB_URL" -f "$DIR/data.sql" --data-only --use-copy
+          # Lo que el volcado no trae: pg_cron, Vault e historial de migraciones.
+          psql "$SUPABASE_DB_URL" -X -At -v ON_ERROR_STOP=1 -f scripts/sql/respaldo-extras.sql > "$DIR/extras.sql"
+      - name: Comprobar y cifrar
+        env:
+          RESPALDO_DESTINATARIO: ${{ vars.RESPALDO_DESTINATARIO }}
+        run: npm run respaldo:empaquetar -- "$RUNNER_TEMP/respaldo"
+      - name: Fecha de Quito para el nombre
+        id: fecha
+        run: echo "dia=$(TZ=America/Guayaquil date +%F)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: respaldo-${{ steps.fecha.outputs.dia }}-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/respaldo/*.gz.age
+            ${{ runner.temp }}/respaldo/manifiesto.json
+          retention-days: 30
+          if-no-files-found: error

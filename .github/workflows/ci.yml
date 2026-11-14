@@ -1,0 +1,288 @@
+name: CI
+
+# Revisión automática barata (fila 1.9 del plan de la fase 2; docs/08,
+# «Calidad y CI»). El repositorio es privado y GitHub da 2.000 minutos al mes:
+# se acabaron el 13-oct porque la revisión pesada (~16 min) corría en cada
+# push y en cada PR. El dueño no quiere pagar, así que:
+# - la rápida (`check`, ~3 min) corre en cada PR;
+# - un push a main no corre nada: main solo recibe PR que ya pasaron la
+#   rápida (GitHub la corre sobre la mezcla del PR con main), y repetirla al
+#   fusionar gastaba la mitad de los minutos;
+# - la pesada (`schema`) corre solo a pedido: la etiqueta `ci-completa` en el
+#   PR o «Run workflow» en Actions;
+# - un cambio que solo toca documentación no corre nada;
+# - `npm run ci:local` repite la pesada en la laptop, contra el Supabase local.
+
+on:
+  pull_request:
+    # `labeled`: poner la etiqueta ci-completa despierta la revisión pesada.
+    types: [opened, synchronize, reopened, labeled]
+    # Solo documentación no gasta minutos. Sí cuentan los .md de ai/ (los
+    # textos que lee la IA) y CLAUDE.md y AGENTS.md (una prueba los compara).
+    paths:
+      - "**"
+      - "!docs/**"
+      - "!**/*.md"
+      - "!graphify-out/**"
+      - "!.graphifyignore"
+      - "ai/**"
+      - "AGENTS.md"
+      - "CLAUDE.md"
+  workflow_dispatch:
+    inputs:
+      e2e:
+        description: "Incluir el build y las pruebas e2e (Playwright): son ~12 de los ~16 minutos"
+        type: boolean
+        default: true
+
+# Mínimo privilegio: la CI solo lee el repositorio.
+permissions:
+  contents: read
+
+# Una corrida por PR o rama: la nueva cancela a la vieja. Llevan grupo propio
+# «Run workflow» (ni cancela ni la cancela la revisión de un PR) y una
+# etiqueta que no es ci-completa (no corre nada y no debe cancelar nada).
+concurrency:
+  group: >-
+    ci-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && 'a-pedido'
+    || (github.event.action == 'labeled' && github.event.label.name != 'ci-completa')
+    && github.run_id || 'cambios' }}
+  cancel-in-progress: true
+
+jobs:
+  # La rápida: calidad estática, unitarias y build, sin servicios externos.
+  # En cada PR. Al poner ci-completa vuelve a correr: esa corrida reemplaza a
+  # la que estaba en curso. «Run workflow» no la repite (ya corrió en el PR).
+  # Un job saltado igual deja su check («skipped», que GitHub cuenta como
+  # aprobado) y el PR muestra el último de cada nombre: con el nombre real, una
+  # etiqueta cualquiera o «Run workflow» taparía una rápida en rojo. Por eso
+  # el nombre se calcula con la misma condición del `if`.
+  check:
+    name: >-
+      ${{ github.event_name != 'workflow_dispatch' &&
+      (github.event.action != 'labeled' || github.event.label.name == 'ci-completa')
+      && 'Tipos, lint, formato, unitarias, build' || 'Rápida (no corre en esta corrida)' }}
+    if: >-
+      github.event_name != 'workflow_dispatch' &&
+      (github.event.action != 'labeled' || github.event.label.name == 'ci-completa')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      # Caché del build de Next (.next/cache), como recomienda Next para la CI.
+      # La clave cambia con el lockfile y con las fuentes; si no hay una igual,
+      # parte de la última con el mismo lockfile. Va antes de npm ci para que
+      # hashFiles no recorra node_modules. Sin corridas en main, solo la reusan
+      # las corridas siguientes del mismo PR (otro push, la etiqueta).
+      - name: Caché del build de Next
+        uses: actions/cache@v6
+        with:
+          path: .next/cache
+          key: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('app/**', 'components/**', 'lib/**', 'i18n/**', 'messages/**', 'proxy.ts', 'next.config.ts') }}
+          restore-keys: |
+            next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run format:check
+      # B9.4: las unitarias con la cobertura de lib/ y su umbral (vitest.config.ts).
+      - run: npm run test:coverage
+      - run: node scripts/escanear-secretos.mjs
+      - run: npm run i18n:check
+      - name: Código muerto (knip; regla C9 de docs/00)
+        run: npm run dead-code
+      - name: Auditoría de dependencias de producción
+        run: node scripts/auditar-dependencias.mjs
+      - name: Build (con variables públicas de relleno)
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://ci-build.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-build-anon-key
+
+  # La pesada, solo a pedido: un PR con la etiqueta ci-completa (corre en cada
+  # push mientras la tenga: quítala cuando ya no haga falta) o «Run workflow».
+  # Integración contra un Supabase LOCAL (Docker): aplica migraciones + seed,
+  # crea un admin y un cliente de prueba y corre la suite del esquema y las
+  # pruebas de humo. Nunca toca producción. En la laptop: `npm run ci:local`.
+  # El nombre, con la misma condición del `if` (ver `check`).
+  schema:
+    name: >-
+      ${{ (github.event_name == 'workflow_dispatch' ||
+      (contains(github.event.pull_request.labels.*.name, 'ci-completa') &&
+      (github.event.action != 'labeled' || github.event.label.name == 'ci-completa')))
+      && 'Esquema y e2e contra Supabase local' || 'Pesada (no corre en esta corrida)' }}
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (contains(github.event.pull_request.labels.*.name, 'ci-completa') &&
+      (github.event.action != 'labeled' || github.event.label.name == 'ci-completa'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ADMIN_EMAIL: admin@ci.test
+      ADMIN_PASSWORD: AdminCiPassword-2026!
+      TEST_CLIENT_EMAIL: cliente@ci.test
+      TEST_CLIENT_PASSWORD: ClienteCiPassword-2026!
+      # «Run workflow» puede dejar fuera el build y las e2e; en un PR van siempre.
+      E2E: ${{ github.event_name != 'workflow_dispatch' || inputs.e2e }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # Versión fija: la misma con la que se generó supabase/config.toml.
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 2.120.0
+      - name: Levantar Supabase local con supabase/config.toml (aplica migraciones y seed)
+        run: |
+          supabase start -x studio,imgproxy,edge-runtime,logflare,vector,pg_prove
+          supabase status -o env > supabase.env
+          cat supabase.env | sed 's/^/export /' > supabase.sh
+      # G04: la Edge Function de cuentas del personal corre en su runtime,
+      # como en producción (la clave secreta la inyecta Supabase).
+      - name: Servir la Edge Function staff-accounts (G04)
+        run: |
+          nohup supabase functions serve > "$RUNNER_TEMP/functions.log" 2>&1 &
+          source supabase.sh
+          for i in $(seq 1 60); do
+            code=$(curl -s -o /dev/null -w "%{http_code}" -X OPTIONS "$API_URL/functions/v1/staff-accounts" || true)
+            if [ "$code" = "200" ]; then echo "staff-accounts lista"; exit 0; fi
+            sleep 3
+          done
+          cat "$RUNNER_TEMP/functions.log"
+          exit 1
+      - name: Tipos de la base al día (lib/database.types.ts)
+        run: |
+          supabase gen types typescript --local --schema public > "$RUNNER_TEMP/database.types.ts"
+          if ! diff -u lib/database.types.ts "$RUNNER_TEMP/database.types.ts"; then
+            echo "::error::lib/database.types.ts no coincide con las migraciones. Regenera los tipos (docs/08)."
+            exit 1
+          fi
+      - name: Crear admin y cliente de prueba
+        run: |
+          source supabase.sh
+          create_user () {
+            curl -sS -X POST "$API_URL/auth/v1/admin/users" \
+              -H "apikey: $SERVICE_ROLE_KEY" -H "Authorization: Bearer $SERVICE_ROLE_KEY" \
+              -H "Content-Type: application/json" \
+              -d "{\"email\":\"$1\",\"password\":\"$2\",\"email_confirm\":true}" > /dev/null
+          }
+          create_user "$ADMIN_EMAIL" "$ADMIN_PASSWORD"
+          create_user "$TEST_CLIENT_EMAIL" "$TEST_CLIENT_PASSWORD"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -c "update public.profiles set role = 'admin' where email = '$ADMIN_EMAIL';"
+          psql "$DB_URL" -At -c "select email, role from public.profiles order by email;"
+          # 4.2: unpaid-expiry cancelaría a mitad de las pruebas los pedidos viejos
+          # sin pagar que siembran (verificar-pedidos-vencidos.sql prueba su regla).
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -At -c "select count(cron.alter_job(jobid, active := false)) from cron.job where jobname = 'unpaid-expiry';"
+          # 6.9: la pila se marca como local en Vault (jobs_base_url de kong): así la
+          # base acepta el servicio de push simulado. Sin el token, jobs_post no despierta a nadie.
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -q -c "do \$\$ begin if not exists (select 1 from vault.secrets where name = 'jobs_base_url') then perform vault.create_secret('http://kong:8000/functions/v1', 'jobs_base_url', 'La pila de pruebas de la CI'); end if; end \$\$;"
+          # D82 (F-349): la web ofrece la transferencia solo con una cuenta guardada y las
+          # pruebas crean transferencias del público: una cuenta de prueba, como ci:local
+          # (nunca en seed.sql, que también se aplica al levantar un proyecto nuevo).
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -q -c "insert into public.payment_settings (id, bank, account_type, account_number, holder_name) values (1, 'Banco de prueba (CI)', 'Ahorros', '0000000001', 'Cuenta de prueba de la CI') on conflict (id) do nothing;"
+      - name: Privilegios de funciones contra la lista blanca (scripts/funciones-publicas.json)
+        run: |
+          source supabase.sh
+          node scripts/verificar-privilegios.mjs
+      - name: Corrida de los jobs de conservación como postgres (H08, H15a, D64)
+        run: |
+          source supabase.sh
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -At -c "select public.run_scheduled_retention('cron');"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -At -c "select public.clear_old_delivery_coords();"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -At -c "select public.contact_retention_daily();"
+          psql "$DB_URL" -At -c "select jobname, schedule, active from cron.job;"
+      # La lista vive en scripts/sql/suite.json: la misma que corre `npm run ci:local`.
+      - name: Pruebas SQL como postgres (scripts/sql/suite.json)
+        run: |
+          source supabase.sh
+          # Primero a una variable: un fallo dentro de la lista de un `for` no
+          # corta el paso con `bash -e` y el bucle daría verde sin ninguna prueba.
+          files="$(node -p "require('./scripts/sql/suite.json').archivos.join(' ')")"
+          [ -n "$files" ] || { echo "::error::scripts/sql/suite.json no tiene pruebas"; exit 1; }
+          for f in $files; do
+            echo "::group::$f"
+            psql "$DB_URL" -v ON_ERROR_STOP=1 -f "scripts/sql/$f"
+            echo "::endgroup::"
+          done
+      # El candado del tope de la IA (ai_reserve) con dos sesiones a la vez: no
+      # cabe en un solo psql (docs/16 §8; migración 20261015040000). En la
+      # laptop lo repite el paso `candado` de `npm run ci:local`.
+      - name: Candado del tope de la IA con dos sesiones (scripts/verificar-candado-ia.mjs)
+        run: |
+          source supabase.sh
+          node scripts/verificar-candado-ia.mjs
+      # F-69 (B9.1): cancelar la última cuenta de una reserva mientras otra
+      # sesión le agrega platos no se cruza (la reserva antes que el pedido;
+      # migración 20261027100000). En la laptop, el mismo paso `candado`.
+      - name: Bloqueos de la reserva con dos sesiones (scripts/verificar-bloqueo-reservas.mjs)
+        run: |
+          source supabase.sh
+          node scripts/verificar-bloqueo-reservas.mjs
+      # F-16a (B9.1): la tanda de vencidos y un pedido nuevo con los mismos
+      # insumos no se cruzan (los insumos en orden de id; migración
+      # 20261027110000). También en el paso `candado`.
+      - name: Bloqueos del stock con dos sesiones (scripts/verificar-bloqueo-stock.mjs)
+        run: |
+          source supabase.sh
+          node scripts/verificar-bloqueo-stock.mjs
+      # G08: el vigilante con los archivos de prueba (sin red), tres veces: la
+      # norma nace una vez, la segunda corrida no la repite y con --forzar se
+      # suma una vista; la fuente que responde 503 tres veces da su alerta.
+      - name: Vigilante normativo con los archivos de prueba (G08)
+        run: |
+          source supabase.sh
+          sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends poppler-utils
+          TOKEN="$(openssl rand -hex 32)"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -q -c "select vault.create_secret('$TOKEN', 'legal_watch_token', 'Token del vigilante en la CI')"
+          echo "LEGAL_WATCH_TOKEN=$TOKEN" >> "$GITHUB_ENV"
+          export VIGILANTE_URL="$API_URL/functions/v1/legal-watch" VIGILANTE_TOKEN="$TOKEN"
+          for extra in "" "" "--forzar"; do
+            node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/vigilante.mjs               --fixture tests/fixtures/vigilante --sin-issues --hoy 2098-12-20 $extra
+          done
+          SHA="$(sha256sum tests/fixtures/vigilante/registro-oficial-prueba.pdf | cut -d' ' -f1)"
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -q -v sha="$SHA" -f scripts/sql/verificar-vigilante-corrida.sql
+      - name: Suite del esquema (scripts/verificar-esquema.mjs)
+        run: |
+          source supabase.sh
+          export NEXT_PUBLIC_SUPABASE_URL="$API_URL"
+          export NEXT_PUBLIC_SUPABASE_ANON_KEY="$ANON_KEY"
+          # Solo el Supabase local: firma sesiones aal1/aal2 simuladas para §7f (H09).
+          export SUPABASE_JWT_SECRET="$JWT_SECRET"
+          node scripts/verificar-esquema.mjs
+      - name: Build con el Supabase local
+        if: env.E2E == 'true'
+        run: |
+          source supabase.sh
+          export NEXT_PUBLIC_SUPABASE_URL="$API_URL"
+          export NEXT_PUBLIC_SUPABASE_ANON_KEY="$ANON_KEY"
+          npm run build
+      # Sin caché de los navegadores a propósito: este job nunca corre en main,
+      # y una caché guardada en un PR solo la ven las corridas de ese PR (y solo
+      # si el job terminó bien). Las dependencias del sistema (apt) se instalan
+      # igual, así que el acierto ahorraría unos segundos (docs/08). WebKit
+      # (T3, B9.4) corre tres specs con la pantalla de un iPhone (docs/07).
+      - name: Instalar Chromium y WebKit
+        if: env.E2E == 'true'
+        run: npx playwright install --with-deps chromium webkit
+      - name: Pruebas de humo (Playwright)
+        if: env.E2E == 'true'
+        run: |
+          source supabase.sh
+          export NEXT_PUBLIC_SUPABASE_URL="$API_URL"
+          export NEXT_PUBLIC_SUPABASE_ANON_KEY="$ANON_KEY"
+          # Solo el Supabase local: la e2e de Declaraciones limpia con service_role.
+          export SUPABASE_JWT_SECRET="$JWT_SECRET"
+          npx playwright test
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report
+          retention-days: 7

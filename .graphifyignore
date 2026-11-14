@@ -1,0 +1,33 @@
+# Graphify (docs/35): lo que NO entra al grafo, además de todo .gitignore.
+# El grafo es solo de código y se arma en local (--code-only, sin IA).
+
+# Secretos y respaldos (también están en .gitignore; se repiten por si acaso)
+.env*
+env.download
+*.p12
+*.pfx
+*.pem
+*.key
+*.dump
+*.backup
+*.sql.gz
+respaldo*/
+backups/
+
+# Datos y generados: no dicen nada de la arquitectura
+lib/database.types.ts
+messages/
+public/
+supabase/seed.sql
+supabase/data/
+supabase/functions/sri-invoices/xsd/
+test-results/
+playwright-report/
+graphify-out/
+
+# Documentos: la documentación vive en docs/ y se lee directo
+docs/
+ai/
+*.md
+*.docx
+*.pdf

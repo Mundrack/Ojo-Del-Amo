@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>El Ojo del Amo · Ajustes visuales (DR30)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:wght@500;700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #faf7f1; --ink: #1a1817; --line: #d9d0b8; --gold: #80591a; --ember: #b04a2b; --ok: #2f6b3a;
+    --light-bg: #f7f2e8; --light-graphite: #f0e8d6; --light-line: #d9d0b8; --light-cream: #1a1817; --light-gold-hoy: #a97a1f; --light-gold-nuevo: #80591a; --light-muted: #6b6459;
+    --dark-bg: #0a0a0a; --dark-graphite: #1e1e1e; --dark-line: #2a2a2a; --dark-cream: #f5f0e6; --dark-gold: #c9a24b; --dark-muted: #8b8377;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Inter", system-ui, sans-serif; color: var(--ink); background: var(--bg); line-height: 1.5; }
+  main { max-width: 1100px; margin: 0 auto; padding: 32px 20px 80px; }
+  h1, h2, h3 { font-family: "Playfair Display", Georgia, serif; margin: 0; }
+  h1 { font-size: 2.2rem; }
+  h2 { font-size: 1.5rem; margin-top: 48px; padding-top: 24px; border-top: 1px solid var(--line); }
+  p { margin: 8px 0; }
+  .lead { font-size: 1.05rem; max-width: 760px; }
+  .tag { display: inline-block; font-size: 11px; letter-spacing: .2em; text-transform: uppercase; color: var(--gold); }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+  @media (max-width: 760px) { .pair { grid-template-columns: 1fr; } }
+  .box { border-radius: 18px; padding: 18px 20px; border: 1px solid var(--line); }
+  .box h3 { font-size: 1rem; margin-bottom: 10px; font-family: "Inter", sans-serif; font-weight: 600; }
+  .light { background: var(--light-bg); color: var(--light-cream); border-color: var(--light-line); }
+  .dark { background: var(--dark-bg); color: var(--dark-cream); border-color: var(--dark-line); }
+  .ratio { font-variant-numeric: tabular-nums; font-size: 12px; margin-top: 6px; }
+  .bad { color: var(--ember); } .good { color: var(--ok); }
+  .dark .bad { color: #e06b4c; } .dark .good { color: #7cc28a; }
+  .display { font-family: "Playfair Display", Georgia, serif; font-size: 2.4rem; line-height: .95; }
+  .decision { margin-top: 14px; padding: 12px 16px; border-radius: 12px; background: #fff; border: 1px dashed var(--gold); font-size: 14px; }
+  .decision b { color: var(--gold); }
+  code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.5px; background: rgba(0,0,0,.06); padding: 1px 5px; border-radius: 5px; }
+  .dark code { background: rgba(255,255,255,.1); }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; margin-top: 12px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 11px; letter-spacing: .15em; text-transform: uppercase; color: var(--light-muted); }
+  .footer-demo { display: flex; gap: 24px; align-items: center; font-size: 12px; margin-top: 10px; }
+  .footer-demo a { color: inherit; text-decoration: none; opacity: .7; }
+  .target { outline: 1px dashed rgba(176,74,43,.7); outline-offset: 0; }
+  .target-ok { outline: 1px dashed rgba(47,107,58,.8); }
+  .hero-demo { padding: 28px 22px; border-radius: 18px; }
+  .nojs { opacity: 0; transform: translateY(40px); }
+  .note { font-size: 13px; color: var(--light-muted); }
+  ul { margin: 8px 0 0 18px; padding: 0; }
+</style>
+</head>
+<body>
+<main>
+  <span class="tag">El Ojo del Amo · decisión DR30</span>
+  <h1>Ajustes visuales de accesibilidad</h1>
+  <p class="lead">Cinco cambios pequeños que Lighthouse y axe piden desde H33 (<code>docs/10</code>). Cada uno muestra <b>cómo está hoy</b> y <b>cómo quedaría</b>, con el contraste medido (WCAG 2.1 pide 4,5:1 en texto normal y 3:1 en texto grande). Al final de cada punto hay un cuadro para que digas <b>apruebo</b> o qué ajustar. Nada se cambia en la web hasta tu visto bueno.</p>
+
+  <!-- 1 -->
+  <h2>1 · El dorado en el tema claro</h2>
+  <p>Hoy el dorado de los títulos, enlaces y botones de borde en el <b>tema claro</b> es <code>#a97a1f</code>: sobre el fondo crema da <b>3,43:1</b>, suficiente para texto grande pero no para texto normal (etiquetas, enlaces, precios). En el tema oscuro el dorado <code>#c9a24b</code> ya cumple (8,25:1) y <b>no cambia</b>.</p>
+  <div class="pair">
+    <div class="box light">
+      <h3>Hoy · tema claro</h3>
+      <p style="color:#a97a1f;font-weight:600">Precio desde $9,00 · Ver la carta · Mis pedidos</p>
+      <p class="display" style="color:#a97a1f">Oveja Negra</p>
+      <p class="ratio bad">texto normal 3,43:1 ✗ · texto grande 3,43:1 ✓</p>
+    </div>
+    <div class="box light">
+      <h3>Propuesta · tema claro</h3>
+      <p style="color:#80591a;font-weight:600">Precio desde $9,00 · Ver la carta · Mis pedidos</p>
+      <p class="display" style="color:#80591a">Oveja Negra</p>
+      <p class="ratio good">texto normal 5,6:1 ✓ · sobre tarjetas 5,12:1 ✓</p>
+    </div>
+  </div>
+  <p class="note">Qué cambia en el código: una sola línea en <code>app/globals.css</code> (<code>--ojo-gold: #80591a</code> en el tema claro). El dorado suave de fondos y bordes (<code>--ojo-gold-soft</code>) sigue igual porque no es texto.</p>
+  <div class="decision"><b>Tu decisión:</b> ☐ Apruebo el dorado <code>#80591a</code> &nbsp; ☐ Prefiero otro tono (anota cuál): ______________</div>
+
+  <!-- 2 -->
+  <h2>2 · Los grises del texto secundario</h2>
+  <p>Mucho texto de apoyo (descripciones, pistas, notas) se dibuja con el color principal al <b>50 %</b> o al <b>60 %</b> de opacidad. En el tema oscuro alcanza; en el <b>tema claro</b> queda por debajo: 3,29:1 y 4,48:1. Propuesta: subir los dos niveles (<code>/50 → /65</code> y <code>/60 → /70</code>) y mantener la jerarquía de dos tonos.</p>
+  <div class="pair">
+    <div class="box light">
+      <h3>Hoy · tema claro</h3>
+      <p style="color:#888580">Texto al 50 %: «Servido con papas y ensalada fresca.»</p>
+      <p style="color:#726f6b">Texto al 60 %: «Pide con anticipación los fines de semana.»</p>
+      <p class="ratio bad">3,29:1 ✗ · 4,48:1 ✗</p>
+    </div>
+    <div class="box light">
+      <h3>Propuesta · tema claro</h3>
+      <p style="color:#676460">Texto al 65 %: «Servido con papas y ensalada fresca.»</p>
+      <p style="color:#5c5956">Texto al 70 %: «Pide con anticipación los fines de semana.»</p>
+      <p class="ratio good">5,27:1 ✓ · 6,24:1 ✓</p>
+    </div>
+    <div class="box dark">
+      <h3>Hoy · tema oscuro</h3>
+      <p style="color:#807d78">Texto al 50 %: «Servido con papas y ensalada fresca.»</p>
+      <p style="color:#97948e">Texto al 60 %: «Pide con anticipación los fines de semana.»</p>
+      <p class="ratio good">4,83:1 ✓ · 6,55:1 ✓</p>
+    </div>
+    <div class="box dark">
+      <h3>Propuesta · tema oscuro</h3>
+      <p style="color:#a3a099">Texto al 65 %: «Servido con papas y ensalada fresca.»</p>
+      <p style="color:#aeaba4">Texto al 70 %: «Pide con anticipación los fines de semana.»</p>
+      <p class="ratio good">7,59:1 ✓ · 8,64:1 ✓</p>
+    </div>
+  </div>
+  <p class="note">Qué cambia en el código: 85 usos de <code>text-ojo-cream/50</code> y 332 de <code>/60</code> en la web pública y el panel se reemplazan por script (un commit, sin tocar la lógica). El aspecto general se mantiene: los textos de apoyo siguen más suaves que el principal, solo un poco más legibles.</p>
+  <div class="decision"><b>Tu decisión:</b> ☐ Apruebo (65 % y 70 %) &nbsp; ☐ Prefiero que sigan como están en el tema oscuro y solo cambie el claro (requiere dos tonos por tema, un poco más de trabajo) &nbsp; ☐ Otro: ______________</div>
+
+  <!-- 3 -->
+  <h2>3 · Enlaces dentro de un párrafo, subrayados</h2>
+  <p>Cuando un enlace va dentro de un texto (el aviso de bienvenida, la política de privacidad, «Mis pedidos» en la página de invitados), hoy se distingue solo por el color. axe lo marca (<code>link-in-text-block</code>): quien no distingue bien los colores no sabe que es un enlace. Propuesta: subrayado fino en color dorado, con un poco de aire.</p>
+  <div class="pair">
+    <div class="box light">
+      <h3>Hoy</h3>
+      <p>Al continuar aceptas los <span style="color:#a97a1f">términos</span> y la <span style="color:#a97a1f">política de privacidad</span>. ¿Ya tienes cuenta? <span style="color:#a97a1f">Entra para ver tus pedidos</span>.</p>
+    </div>
+    <div class="box light">
+      <h3>Propuesta</h3>
+      <p>Al continuar aceptas los <span style="color:#80591a;text-decoration:underline;text-decoration-color:rgba(128,89,26,.55);text-underline-offset:4px">términos</span> y la <span style="color:#80591a;text-decoration:underline;text-decoration-color:rgba(128,89,26,.55);text-underline-offset:4px">política de privacidad</span>. ¿Ya tienes cuenta? <span style="color:#80591a;text-decoration:underline;text-decoration-color:rgba(128,89,26,.55);text-underline-offset:4px">Entra para ver tus pedidos</span>.</p>
+    </div>
+  </div>
+  <p class="note">Qué cambia en el código: la clase de los enlaces en texto pasa a <code>underline underline-offset-4 decoration-ojo-gold/55</code>. Los botones y los enlaces del menú (que ya se ven como botones) no se subrayan.</p>
+  <div class="decision"><b>Tu decisión:</b> ☐ Apruebo el subrayado dorado &nbsp; ☐ Prefiero subrayado del mismo color del texto &nbsp; ☐ Otro: ______________</div>
+
+  <!-- 4 -->
+  <h2>4 · «Privacidad» y «Términos» en el pie, un poco más grandes</h2>
+  <p>Los dos enlaces del pie de página miden hoy <b>16 px de alto</b>. Lighthouse pide que lo que se toca con el dedo mida al menos <b>24 × 24 px</b> (o tenga ese aire alrededor) para no fallar al pulsar en el celular. Propuesta: la misma letra, con 4 px de relleno arriba y abajo (quedan 24 px) y 8 px más de separación entre los dos.</p>
+  <div class="pair">
+    <div class="box dark">
+      <h3>Hoy</h3>
+      <div class="footer-demo"><span>© 2026 El Ojo del Amo</span><a class="target" href="#">Privacidad</a><a class="target" href="#">Términos</a></div>
+      <p class="ratio bad">zona de toque 16 px de alto ✗</p>
+    </div>
+    <div class="box dark">
+      <h3>Propuesta</h3>
+      <div class="footer-demo" style="gap:32px"><span>© 2026 El Ojo del Amo</span><a class="target target-ok" style="display:inline-flex;align-items:center;min-height:24px;padding:4px 0" href="#">Privacidad</a><a class="target target-ok" style="display:inline-flex;align-items:center;min-height:24px;padding:4px 0" href="#">Términos</a></div>
+      <p class="ratio good">zona de toque 24 px de alto ✓ · misma letra, mismo lugar</p>
+    </div>
+  </div>
+  <p class="note">Qué cambia en el código: en <code>components/public/Footer.tsx</code>, los dos <code>Link</code> ganan <code>inline-flex min-h-6 items-center py-1</code> y el contenedor <code>gap-8</code>. No se mueve nada más del pie.</p>
+  <div class="decision"><b>Tu decisión:</b> ☐ Apruebo &nbsp; ☐ Prefiero letra más grande además del relleno &nbsp; ☐ Otro: ______________</div>
+
+  <!-- 5 -->
+  <h2>5 · El título de la portada visible sin JavaScript</h2>
+  <p>El gran título de la portada («El Ojo del Amo» en dos líneas) entra con una animación: nace <b>invisible</b> (<code>opacity: 0</code>, desplazado 40 px) y JavaScript lo hace aparecer. Si el JavaScript tarda (red lenta), falla o está apagado, la portada queda sin título; Google y los lectores sin JavaScript tampoco lo ven de inmediato. Propuesta: el título, el subtítulo y los botones <b>nacen visibles</b>; la animación de entrada se conserva solo en los adornos (la insignia, el resplandor y el ojo de fondo).</p>
+  <div class="pair">
+    <div class="box dark hero-demo">
+      <h3>Hoy, antes de que cargue JavaScript</h3>
+      <p class="tag" style="color:#c9a24b">Quito · desde 1998</p>
+      <p class="display nojs" style="color:#f5f0e6">El Ojo<br /><span style="color:#c9a24b">del Amo</span></p>
+      <p class="nojs" style="color:#aeaba4">Parrilla y cocina de autor en el corazón de Quito.</p>
+      <p class="ratio bad">título, subtítulo y botones invisibles hasta que corre el JavaScript</p>
+    </div>
+    <div class="box dark hero-demo">
+      <h3>Propuesta, con o sin JavaScript</h3>
+      <p class="tag" style="color:#c9a24b">Quito · desde 1998</p>
+      <p class="display" style="color:#f5f0e6">El Ojo<br /><span style="color:#c9a24b">del Amo</span></p>
+      <p style="color:#aeaba4">Parrilla y cocina de autor en el corazón de Quito.</p>
+      <p class="ratio good">visible desde el primer instante; los adornos siguen animados</p>
+    </div>
+  </div>
+  <p class="note">Qué cambia en el código: en <code>components/public/Hero.tsx</code>, el <code>h1</code>, el párrafo y la fila de botones dejan de tener la animación de entrada (<code>initial={false}</code>); el resto no cambia. Con la preferencia «reducir movimiento» del sistema ya no había animación.</p>
+  <div class="decision"><b>Tu decisión:</b> ☐ Apruebo &nbsp; ☐ Prefiero conservar una entrada suave solo en el subtítulo y los botones &nbsp; ☐ Otro: ______________</div>
+
+  <h2>Resumen</h2>
+  <table>
+    <thead><tr><th>#</th><th>Qué</th><th>Hoy</th><th>Propuesta</th><th>Dónde</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>Dorado del tema claro</td><td>#a97a1f · 3,43:1</td><td>#80591a · 5,6:1</td><td><code>app/globals.css</code></td></tr>
+      <tr><td>2</td><td>Grises del texto de apoyo</td><td>50 % y 60 %</td><td>65 % y 70 %</td><td>417 clases, por script</td></tr>
+      <tr><td>3</td><td>Enlaces dentro de párrafos</td><td>solo color</td><td>subrayado dorado</td><td>aviso, legales, «Mis pedidos»</td></tr>
+      <tr><td>4</td><td>Privacidad / Términos del pie</td><td>16 px de alto</td><td>24 px de alto</td><td><code>Footer.tsx</code></td></tr>
+      <tr><td>5</td><td>Título de la portada</td><td>invisible sin JavaScript</td><td>visible siempre</td><td><code>Hero.tsx</code></td></tr>
+    </tbody>
+  </table>
+  <p class="note" style="margin-top:16px">Cuando apruebes, los cinco cambios entran en un solo commit con sus pruebas (axe y Lighthouse quedan sin excepciones) y se publican como cualquier otra fase. Preparado el 13 de octubre de 2026.</p>
+</main>
+</body>
+</html>

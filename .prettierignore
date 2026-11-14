@@ -1,0 +1,25 @@
+.next
+node_modules
+coverage
+playwright-report
+test-results
+out
+package-lock.json
+next-env.d.ts
+lib/database.types.ts
+# La documentación y las skills se escriben a mano; Prettier reflowearía sus tablas.
+docs/**/*.md
+ai/**/*.md
+supabase/**/*.sql
+# Textos de ai/ empaquetados para la Edge Function ai-weekly (H23b): generado
+supabase/functions/_shared/ai/skills-text.ts
+supabase/functions/_shared/ai/translate-glossary.ts
+# Runtime de ONNX copiado antes de build y dev (H10)
+public/ort
+
+# Datos geográficos generados (H15a): una sola línea a propósito
+supabase/data/*.geojson
+tests/fixtures/**
+
+# Páginas del dueño guardadas tal cual (docs/dueno, 2026-10-15)
+docs/dueno/**/*.html

@@ -1,0 +1,24 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "app/**/{page,layout,error,global-error,loading,not-found,route}.tsx!",
+    "app/{sitemap,robots}.{ts,tsx}!",
+    "lib/translate/worker.ts!",
+    "lib/ai/*.ts!",
+    "scripts/*.mjs!",
+    "scripts/carga/create-order.mjs!",
+    "tests/**/*.ts"
+  ],
+  "project": [
+    "app/**/*.{ts,tsx}!",
+    "components/**/*.{ts,tsx}!",
+    "lib/**/*.ts!",
+    "i18n/**/*.ts!",
+    "scripts/**/*.mjs!",
+    "!lib/demo/**!"
+  ],
+  "ignore": ["lib/database.types.ts"],
+  "ignoreDependencies": ["tailwindcss"],
+  "ignoreBinaries": ["psql", "openssl"],
+  "ignoreExportsUsedInFile": true
+}

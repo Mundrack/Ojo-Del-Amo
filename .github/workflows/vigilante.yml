@@ -1,0 +1,119 @@
+name: Vigilante normativo
+
+# El vigilante normativo (G08, docs/08 «Vigilante normativo», DR36): revisa
+# las fuentes oficiales (Registro Oficial, SRI, Ministerio de Trabajo, IESS e
+# INEC), guarda lo que encuentra por la Edge Function legal-watch (con un
+# token de Vault; nunca la clave secreta ni la dirección de la base, S14) y
+# avisa al desarrollador con un issue: GitHub lo manda por correo a quien
+# vigila el repositorio. Nunca aprueba un valor.
+# Corre completo donde VIGILANTE_ACTIVO = true (el repositorio plantilla).
+# En cada copia de un restaurante (docs/34) se pone VIGILANTE_SOLO_AVISOS =
+# true: no baja fuentes, solo corre los chequeos de SU base («lo que se
+# acaba» y «lo que no llegó») y abre sus avisos, para que un valor que
+# falte en esa copia no llegue callado a su nómina.
+# Minutos: unos 150 a 450 al mes (docs/08). Si el mes se queda sin minutos,
+# las corridas fallan hasta el día 1 y después vuelven solas, sin tocar nada.
+
+on:
+  schedule:
+    - cron: "0 12 * * 2-5" # diario liviano: 07:00 de Quito, martes a viernes
+    - cron: "30 12 * * 1" # semanal completo (y el diario del lunes): lunes 07:30 de Quito
+    - cron: "0 12,23 * 12 *" # ventana crítica: diciembre, dos veces al día
+    - cron: "0 12,23 1-15 1 *" # ventana crítica: 1 al 15 de enero
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: "diario, semanal o prueba (prueba solo abre un aviso de muestra)"
+        required: true
+        default: prueba
+        type: choice
+        options: [prueba, diario, semanal]
+      forzar:
+        description: "Revisar todo de nuevo aunque se haya revisado hace poco"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: vigilante
+  cancel-in-progress: false
+
+jobs:
+  vigilar:
+    name: Revisar las fuentes y avisar
+    if: vars.VIGILANTE_ACTIVO == 'true' || vars.VIGILANTE_SOLO_AVISOS == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      # Sin la credencial guardada en .git/config: el vigilante lee documentos de afuera.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      # Sin npm ci: el vigilante usa solo lo que trae Node.
+      - name: Herramientas de PDF y OCR
+        if: vars.VIGILANTE_ACTIVO == 'true'
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends poppler-utils tesseract-ocr tesseract-ocr-spa unzip
+      # Los tokens van en archivos que el vigilante lee y borra: así no
+      # quedan en el entorno que heredan pdftotext, tesseract y unzip.
+      - name: Tokens en archivos
+        env:
+          VIGILANTE_TOKEN: ${{ secrets.VIGILANTE_TOKEN }}
+          GH_ISSUES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          umask 077
+          printf '%s' "$VIGILANTE_TOKEN" > "$RUNNER_TEMP/vigilante.token"
+          printf '%s' "$GH_ISSUES_TOKEN" > "$RUNNER_TEMP/github.token"
+      - name: Vigilar
+        env:
+          VIGILANTE_URL: ${{ vars.VIGILANTE_URL }}
+          VIGILANTE_TOKEN_FILE: ${{ runner.temp }}/vigilante.token
+          GITHUB_TOKEN_FILE: ${{ runner.temp }}/github.token
+          VIGILANTE_ASIGNADO: ${{ vars.VIGILANTE_ASIGNADO }}
+          VIGILANTE_CRON: ${{ github.event.schedule }}
+          MODO: ${{ inputs.modo }}
+          FORZAR: ${{ inputs.forzar && '--forzar' || '' }}
+          SOLO_AVISOS: ${{ vars.VIGILANTE_ACTIVO != 'true' && '--solo-avisos' || '' }}
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/vigilante.mjs ${MODO:+--modo "$MODO"} $FORZAR $SOLO_AVISOS
+
+  casos-de-libro:
+    # Una vez por semana, los casos de libro de la nómina contra una base
+    # nueva con las semillas: si uno cambia, cambió el cálculo (código) o la
+    # semilla de un parámetro. Solo avisa si falla la prueba misma (no la
+    # infraestructura) y reusa el aviso abierto.
+    name: Casos de libro de la nómina
+    if: vars.VIGILANTE_ACTIVO == 'true' && (github.event.schedule == '30 12 * * 1' || inputs.modo == 'semanal')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 2.120.0
+      - name: Supabase local
+        run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,pg_prove
+      - name: Casos de libro (verificar-rrhh.sql)
+        id: casos
+        run: psql "$(supabase status -o env | sed -n 's/^DB_URL=\"\(.*\)\"$/\1/p')" -X -v ON_ERROR_STOP=1 -q -f scripts/sql/verificar-rrhh.sql
+      - name: Avisar si fallan
+        if: failure() && steps.casos.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh label create vigilante --color 5319e7 2>/dev/null || true
+          gh label create cambio-de-codigo --color b60205 2>/dev/null || true
+          OPEN="$(gh issue list --label cambio-de-codigo --state open --limit 1 --json number --jq '.[0].number')"
+          if [ -n "$OPEN" ]; then
+            gh issue comment "$OPEN" --body "Siguen fallando los casos de libro: $RUN_URL"
+          else
+            gh issue create --label vigilante,cambio-de-codigo \
+              --title "[CRÍTICO] Los casos de libro de la nómina fallan" \
+              --body "QUÉ: verificar-rrhh.sql falló en el trabajo semanal del vigilante (base nueva con las semillas). POR QUÉ: cambió el cálculo de la nómina (código) o la semilla de un parámetro. ACCIÓN: revisa la corrida $RUN_URL."
+          fi

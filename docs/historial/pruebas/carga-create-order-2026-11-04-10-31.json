@@ -1,0 +1,35 @@
+{
+  "prueba": "create_order por PostgREST, como la web: de a uno (T5) y a la vez (T4)",
+  "fecha": "2026-11-04T10:31:40.276Z",
+  "commit": "586e5018",
+  "usuarios": 50,
+  "pedidos_por_usuario": 2,
+  "pedidos_de_a_uno": 20,
+  "de_a_uno": {
+    "pedidos": 20,
+    "bien": 20,
+    "errores": {},
+    "latencia_ms": {
+      "p50": 21,
+      "p95": 26,
+      "p99": 27,
+      "max": 27
+    },
+    "duracion_ms": 421,
+    "pedidos_por_hora": 170833
+  },
+  "a_la_vez": {
+    "pedidos": 100,
+    "bien": 100,
+    "errores": {},
+    "latencia_ms": {
+      "p50": 202,
+      "p95": 479,
+      "p99": 586,
+      "max": 624
+    },
+    "duracion_ms": 647,
+    "pedidos_por_hora": 556563
+  },
+  "problemas": []
+}

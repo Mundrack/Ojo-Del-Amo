@@ -1,0 +1,149 @@
+caso;rubro;esperado;cómo se calcula
+N-1;contexto;—;Mesero sintético «PRUEBA», diciembre de 2026, Sierra sin cantón, ingreso 01-10-2024 (más de 13 meses), 482, 40 h, décimos y fondos mensuales. 10 h suplementarias (5 días de 08:00 a 18:00), 8 h el sábado 19-dic, 20 h nocturnas (14 y 15-dic de 19:00 a 03:00, 16-dic de 15:00 a 23:00). Hora = 482 / 240 = 2,008333…
+N-1;dias;30;mes completo · días comerciales
+N-1;salary;482,00;482 × 30 / 30
+N-1;supplementary;30,13;482 × 10 × 1,5 / 240 = 30,125 → 30,13
+N-1;extraordinary;32,13;482 × 8 × 2 / 240 = 32,1333 → 32,13
+N-1;night_surcharge;10,04;482 × 20 × 0,25 / 240 = 10,0417 → 10,04 (es el recargo nocturno, no un bono)
+N-1;bruto;554,30;482,00 + 30,13 + 32,13 + 10,04
+N-1;iess_personal;52,38;554,30 × 9,45 % = 52,3814 → 52,38
+N-1;d13_monthly;46,19;554,30 / 12 = 46,1917 → 46,19
+N-1;d14_monthly;40,17;482 × 1 × 30 / 30 / 12 = 40,1667 → 40,17
+N-1;reserve_fund_monthly;46,17;554,30 × 8,33 % = 46,1732 → 46,17
+N-1;ir;0,00;(554,30 − 52,38) × 12 ≈ 6.023 < 12.208 (fracción básica 2026)
+N-1;neto;634,45;554,30 + 46,19 + 40,17 + 46,17 − 52,38
+N-1;iess_employer;61,80;554,30 × 11,15 % = 61,8045 → 61,80
+N-1;iece;2,77;554,30 × 0,5 % = 2,7715 → 2,77
+N-1;secap;2,77;554,30 × 0,5 % = 2,7715 → 2,77
+N-1;vacation_provision;23,10;554,30 / 24 = 23,0958 → 23,10
+N-1;costo;777,27;554,30 + 46,19 + 40,17 + 46,17 + 61,80 + 2,77 + 2,77 + 23,10
+N-2;contexto;—;Solo el SBU, octubre de 2026, ingreso 01-01-2024, 482, 30 días, décimos y fondos mensuales
+N-2;salary;482,00;482 × 30 / 30
+N-2;iess_personal;45,55;482 × 9,45 % = 45,549 → 45,55
+N-2;d13_monthly;40,17;482 / 12 = 40,1667 → 40,17
+N-2;d14_monthly;40,17;482 / 12 → 40,17
+N-2;reserve_fund_monthly;40,15;482 × 8,33 % = 40,1506 → 40,15 (el Excel usa 482 / 12 = 40,1667 sin redondear: de ahí sus 556,96 y 681,15)
+N-2;neto;556,94;482,00 + 40,17 + 40,17 + 40,15 − 45,55
+N-2;iess_employer;53,74;482 × 11,15 % = 53,743 → 53,74
+N-2;iece;2,41;482 × 0,5 % = 2,41
+N-2;secap;2,41;482 × 0,5 % = 2,41
+N-2;vacation_provision;20,08;482 / 24 = 20,0833 → 20,08
+N-2;costo;681,13;482,00 + 40,17 + 40,17 + 40,15 + 53,74 + 2,41 + 2,41 + 20,08
+N-2b;contexto;—;La misma persona con décimos acumulados (pedido escrito) y fondos al IESS
+N-2b;d13_provision;40,17;482 / 12 (lo paga el empleador al cierre del periodo)
+N-2b;d14_provision;40,17;482 / 12
+N-2b;reserve_fund_iess;40,15;482 × 8,33 % (se deposita en el IESS: fuera del neto)
+N-2b;neto;436,45;482,00 − 45,55
+N-2b;costo;681,13;igual que N-2: los décimos y fondos se provisionan
+N-3a;contexto;—;IR, diciembre de 2026, 2.000 al mes, ingreso 2020, enero a noviembre fuera del sistema (retención presunta), sin gastos personales
+N-3a;iess_personal;189,00;2.000 × 9,45 %
+N-3a;base_ir;1.811,00;2.000 − 189
+N-3a;ir;68,02;proyección 1.811 × 12 = 21.732 → 631 + (21.732 − 20.188) × 12 % = 816,28 al año · presunto de 11 meses = 816,28 × 11 / 12 = 748,2567 → 748,26 · 816,28 − 748,26 = 68,02
+N-3b;ir;23,02;rebaja 18 % × mín(3.000, 7 × 821,80) = 540,00 · impuesto 276,28 · presunto 276,28 × 11 / 12 = 253,26 · 276,28 − 253,26
+N-3c;ir;176,68;con un bono de 1.000 en diciembre (no se proyecta): base del año 21.732 + 1.000 × 0,9055 = 22.637,50 → 631 + 2.449,50 × 12 % = 924,94 · presunto 748,26 (del sueldo) · 924,94 − 748,26
+N-3d;ir;68,02;octubre: 816,28 · presunto de 9 meses 816,28 × 9 / 12 = 612,21 · (816,28 − 612,21) / 3 = 68,0233 → 68,02
+N-3e;ir;23,02;octubre con 3.000 de gastos: 276,28 · presunto 207,21 · (276,28 − 207,21) / 3 = 23,0233 → 23,02
+N-4;contexto;—;Liquidación por despido intempestivo: ingreso 01-07-2024, salida 30-09-2026 (810 días de 360, 2 años completos), 482, décimos acumulados, Sierra, 15 días gozados en agosto de 2025, sin roles en el sistema (meses estimados con la ficha)
+N-4;d13_proportional;401,67;482 × 10 meses (dic-2025 a sep-2026) / 12 = 401,6667 → 401,67
+N-4;d14_proportional;80,33;482 × 2 meses (ago y sep de 2026) / 12 = 80,3333 → 80,33 (el periodo anterior ya venció el 15-ago y no se suma)
+N-4;vacation_unused;241,00;2.º año (jul-2025 a jun-2026) no gozado: 482 × 12 / 24 × 15 / 15
+N-4;vacation_proportional;60,25;3.º año en curso (jul a sep de 2026): 482 × 3 / 24 = 60,25 (3,75 días)
+N-4;dismissal_indemnity;1.446,00;hasta 3 años: 3 × 482 (CT 188)
+N-4;desahucio;241,00;25 % × 482 × 2 años completos (CT 185, fracción como años completos, provisional)
+N-4;neto;2.470,25;401,67 + 80,33 + 241,00 + 60,25 + 1.446,00 + 241,00
+N-4b;neto;1.024,25;renuncia con aviso: 401,67 + 80,33 + 241,00 + 60,25 + 241,00 (desahucio), sin indemnización
+N-4c;ineffective_dismissal_indemnity;5.784,00;despido ineficaz: 12 × 482 (CT 195.3) además del despido → neto 8.254,25
+N-4d;disability_indemnity;8.676,00;discapacidad: 18 × 482 (mejor remuneración) además del despido → neto 11.146,25
+N-4e;desahucio;271,13;con la fracción proporcional: 25 % × 482 × 2,25 = 271,125 → 271,13 → neto 2.500,38
+N-5;contexto;—;Jornada parcial de 20 h, octubre de 2026, ingreso 01-01-2024, sueldo 241 (= 482 × 20 / 40, el mínimo proporcional)
+N-5;salary;241,00;241 × 30 / 30
+N-5;iess_personal;22,77;241 × 9,45 % = 22,7745 → 22,77
+N-5;d13_monthly;20,08;241 / 12 = 20,0833 → 20,08
+N-5;d14_monthly;20,08;482 × 0,5 × 30 / 30 / 12 = 20,0833 → 20,08
+N-5;reserve_fund_monthly;20,08;241 × 8,33 % = 20,0753 → 20,08
+N-5;neto;278,47;241,00 + 20,08 + 20,08 + 20,08 − 22,77
+N-5;iess_employer;26,87;241 × 11,15 % = 26,8715 → 26,87
+N-5;iece;1,21;241 × 0,5 % = 1,205 → 1,21
+N-5;secap;1,21;241 × 0,5 % = 1,205 → 1,21
+N-5;vacation_provision;10,04;241 / 24 = 10,0417 → 10,04
+N-5;costo;340,57;241,00 + 20,08 + 20,08 + 20,08 + 26,87 + 1,21 + 1,21 + 10,04
+N-5b;bloqueos;1;sueldo 240 con 20 h: menor que el mínimo proporcional 241 → bloquea la revisión
+N-6;contexto;—;Contrato eventual, octubre de 2026, ingreso 01-06-2026 (sin fondos de reserva), 482, 30 días
+N-6;temporary_surcharge;168,70;482 × 1 × 30 / 30 × 35 % = 168,70 (CT 17, provisional)
+N-6;bruto;650,70;482,00 + 168,70
+N-6;iess_personal;61,49;650,70 × 9,45 % = 61,4912 → 61,49
+N-6;d13_monthly;54,23;650,70 / 12 = 54,225 → 54,23
+N-6;d14_monthly;40,17;482 / 12
+N-6;neto;683,61;650,70 + 54,23 + 40,17 − 61,49
+N-6;iess_employer;72,55;650,70 × 11,15 % = 72,5531 → 72,55
+N-6;iece;3,25;650,70 × 0,5 % = 3,2535 → 3,25
+N-6;secap;3,25;650,70 × 0,5 % = 3,2535 → 3,25
+N-6;vacation_provision;27,11;650,70 / 24 = 27,1125 → 27,11
+N-6;costo;851,26;650,70 + 54,23 + 40,17 + 72,55 + 3,25 + 3,25 + 27,11
+N-7;contexto;—;Ingreso el 16-oct-2026 (mes de 31 días), 482
+N-7;dias;15;16 al 30 = 15 días · el 31 vale 0 en el mes comercial
+N-7;salary;241,00;482 × 15 / 30
+N-7;iess_personal;22,77;241 × 9,45 %
+N-7;d13_monthly;20,08;241 / 12
+N-7;d14_monthly;20,08;482 × 15 / 30 / 12 = 20,0833 → 20,08
+N-7;neto;258,39;241,00 + 20,08 + 20,08 − 22,77
+N-7;costo;320,49;241,00 + 20,08 + 20,08 + 26,87 + 1,21 + 1,21 + 10,04
+N-7b;dias;1;ingreso el 31-oct: 0 días comerciales → el sistema paga 1 día trabajado
+N-7b;salary;16,07;482 × 1 / 30 = 16,0667 → 16,07
+N-7b;neto;17,23;16,07 + 1,34 (D13 16,07 / 12) + 1,34 (D14 482 / 30 / 12) − 1,52 (16,07 × 9,45 %)
+N-7c;dias;15;ingreso el 16-feb-2026: 16 al 27 = 12 días + el 28 vale 3 (30 − 28 + 1)
+N-7c;salary;241,00;482 × 15 / 30
+N-8;contexto;—;Aniversario el 11 del mes: ingreso 11-10-2025, octubre de 2026, 482, fondos mensuales
+N-8;reserve_fund_monthly;26,77;482 × 8,33 % × 20 / 30 = 26,7671 → 26,77 (del 11 al 30 = 20 días · el 31 vale 0 · proporcional por días: provisional, sin fuente oficial)
+N-8;neto;543,56;482,00 + 40,17 + 40,17 + 26,77 − 45,55
+N-8;costo;667,75;482,00 + 40,17 + 40,17 + 26,77 + 53,74 + 2,41 + 2,41 + 20,08
+N-9;contexto;—;Octubre de 2026, 482, más de 13 meses: 14-oct de 15:00 a 23:00 (8 h ordinarias, 4 nocturnas de 19 a 23) y 3 h en el feriado del 9-oct (09:00 a 12:00)
+N-9;night_surcharge;2,01;482 × 4 × 0,25 / 240 = 2,0083 → 2,01
+N-9;extraordinary;12,05;482 × 3 × 2 / 240 = 12,05
+N-9;bruto;496,06;482,00 + 2,01 + 12,05
+N-9;iess_personal;46,88;496,06 × 9,45 % = 46,8777 → 46,88
+N-9;d13_monthly;41,34;496,06 / 12 = 41,3383 → 41,34
+N-9;reserve_fund_monthly;41,32;496,06 × 8,33 % = 41,3218 → 41,32
+N-9;neto;572,01;496,06 + 41,34 + 40,17 + 41,32 − 46,88
+N-9;iess_employer;55,31;496,06 × 11,15 % = 55,3107 → 55,31
+N-9;iece;2,48;496,06 × 0,5 % = 2,4803 → 2,48
+N-9;vacation_provision;20,67;496,06 / 24 = 20,6692 → 20,67
+N-9;costo;699,83;496,06 + 41,34 + 40,17 + 41,32 + 55,31 + 2,48 + 2,48 + 20,67
+N-10;contexto;—;Octubre de 2026, 482, más de 13 meses, reglamento interno aprobado el 01-01-2026, multa de 60
+N-10;fine;48,20;tope 10 % × 482 = 48,20 (CT 44 b) · 60 > 48,20 → se descuenta el tope
+N-10;neto;508,74;556,94 − 48,20
+N-10;costo;681,13;la multa no cambia el costo
+N-10b;fine;24,10;multa 30 + faltante 30 = 60 > 48,20 · la multa: 30 × 48,20 / 60 = 24,10
+N-10b;shortfall;24,10;48,20 − 24,10
+N-10c;bloqueos;1;sin reglamento interno aprobado, una multa bloquea la revisión
+N-11a;contexto;—;Octubre de 2026, 3.000 al mes, ingreso 2020, enero a septiembre fuera del sistema, sin exoneraciones
+N-11a;base_ir;2.716,50;3.000 − 283,50 (9,45 %)
+N-11a;ir;191,39;2.716,50 × 12 = 32.598 → 1.412 + (32.598 − 26.700) × 15 % = 2.296,70 · presunto 2.296,70 × 9 / 12 = 1.722,525 → 1.722,53 · (2.296,70 − 1.722,53) / 3 = 191,39
+N-11b;ir;54,60;66 años: 32.598 − 12.208 = 20.390 → 631 + 202 × 12 % = 655,24 · presunto 491,43 · 163,81 / 3 = 54,6033 → 54,60
+N-11c;ir;33,91;discapacidad 40 % → 60 % de 2 fracciones = 14.649,60 · 32.598 − 14.649,60 = 17.948,40 → 167 + 2.399,40 × 10 % = 406,94 · presunto 305,205 → 305,21 · 101,73 / 3 = 33,91
+N-11d;ir;0,00;discapacidad 85 % → 100 % de 2 fracciones = 24.416 · base 8.182 < 12.208
+N-11e;ir;33,91;66 años y discapacidad 40 %: se toma la mayor (14.649,60), no se suman
+N-12;contexto;—;Enfermedad del 5 al 14 de octubre de 2026 (10 días) registrada con «Paga el IESS»: 3 días del empleador al 100 % (provisional) y 7 del IESS · 482, más de 13 meses
+N-12;dias;23;30 − 7 días del IESS
+N-12;salary;369,53;482 × 23 / 30 = 369,5333 → 369,53
+N-12;iess_personal;34,92;369,53 × 9,45 % = 34,9206 → 34,92
+N-12;d13_monthly;30,79;369,53 / 12 = 30,7942 → 30,79
+N-12;d14_monthly;30,79;482 × 23 / 30 / 12 = 30,7944 → 30,79
+N-12;reserve_fund_monthly;30,78;369,53 × 8,33 % = 30,7818 → 30,78
+N-12;neto;426,97;369,53 + 30,79 + 30,79 + 30,78 − 34,92
+N-12;iess_employer;41,20;369,53 × 11,15 % = 41,2026 → 41,20
+N-12;iece;1,85;369,53 × 0,5 % = 1,8477 → 1,85
+N-12;vacation_provision;15,40;369,53 / 24 = 15,3971 → 15,40
+N-12;costo;522,19;369,53 + 30,79 + 30,79 + 30,78 + 41,20 + 1,85 + 1,85 + 15,40
+N-12b;dias;30;la misma enfermedad con «Paga el empleador» (lo que el formulario trae elegido): no se parte y el empleador paga los 10 días
+N-12c;dias;21,5;con el 50 % de la LSS art. 106 en el parámetro: 30 − 7 − 3 × 0,5
+N-12c;salary;345,43;482 × 21,5 / 30 = 345,4333 → 345,43
+N-12c;d14_monthly;28,79;482 × 21,5 / 30 / 12 = 28,7861 → 28,79
+D14-SBU;contexto;—;Décimo cuarto acumulado de la Sierra de ago-2025 a jul-2026 (SBU 470 en 2025 y 482 en 2026), ingreso 01-08-2025, 482
+D14-SBU;gasto 5.2.05;477,04;5 × 39,17 (470 / 12) + 7 × 40,17 (482 / 12)
+D14-SBU;pagado en julio;482,00;482 × 12 / 12 (SBU vigente al pago)
+D14-SBU;saldo de 2.1.10 al terminar;0,00;lo provisionado menos lo pagado debería volver a cero · el sistema deja 4,96 al debe (sonda nomina-4)
+D-redondeo;D14 ene-jul 2026 (ingreso 01-01-2026);0,00;provisión 6 × 40,17 = 241,02 · pago 482 × 7 / 12 = 281,1667 → 281,17 · el sistema deja 0,02 al haber (sonda nomina-5)
+D-redondeo;D13 ene-nov 2026 (ingreso 01-01-2026);0,00;provisión 10 × 40,17 = 401,70 · pago 482 × 11 / 12 = 441,8333 → 441,83 · el sistema deja 0,04 al haber (sonda nomina-5)
+P9;rebaja con un hijo;1.331,32;18 % × mín(20.000, 9 × 821,80 = 7.396,20) = 1.331,316 → 1.331,32
+P9;rebaja con el hijo con discapacidad o enfermedad catastrófica;3.600,00;18 % × mín(20.000, 100 × 821,80) · con enfermedad catastrófica del hijo el sistema no llega aquí (no hay el dato)

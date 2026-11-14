@@ -1,0 +1,135 @@
+{
+  "es": {
+    "errors": {
+      "default": "No se pudo completar la acción. Intenta de nuevo en un momento.",
+      "network": "No pudimos conectar con el servidor. Revisa tu conexión.",
+      "rate_limited": "Demasiados intentos seguidos. Espera un minuto y vuelve a intentar.",
+      "duplicate": "Ya existe un registro con esos datos.",
+      "dependent_rows": "No se puede completar: hay registros que dependen de este.",
+      "constraint": "Alguno de los datos no cumple las reglas. Revisa cantidades y textos.",
+      "invalid_format": "Alguno de los datos tiene un formato inválido.",
+      "forbidden": "No tienes permiso para hacer esto.",
+      "session_expired": "Tu sesión expiró. Vuelve a ingresar.",
+      "not_found": "No encontramos el registro. Puede que alguien lo haya borrado.",
+      "module_disabled": "Esta función todavía no está disponible.",
+      "payment_cancelled": "El pago no se completó. Puedes intentarlo otra vez.",
+      "amount_mismatch": "El monto del pago no coincide con el del pedido: lo anulamos."
+    },
+    "error_page": {
+      "kicker": "Algo salió mal",
+      "title": "No pudimos cargar esta página",
+      "text": "Fue un error de nuestro lado. Intenta de nuevo en un momento; si sigue pasando, escríbenos por WhatsApp.",
+      "retry": "Intentar de nuevo",
+      "home": "Ir al inicio"
+    }
+  },
+  "en": {
+    "errors": {
+      "default": "The action could not be completed. Try again in a moment.",
+      "network": "We could not reach the server. Check your connection.",
+      "rate_limited": "Too many attempts in a row. Wait a minute and try again.",
+      "duplicate": "A record with that data already exists.",
+      "dependent_rows": "It cannot be completed: other records depend on this one.",
+      "constraint": "Some of the data does not follow the rules. Check quantities and texts.",
+      "invalid_format": "Some of the data has an invalid format.",
+      "forbidden": "You do not have permission to do this.",
+      "session_expired": "Your session expired. Sign in again.",
+      "not_found": "We could not find the record. Someone may have deleted it.",
+      "module_disabled": "This feature is not available yet.",
+      "payment_cancelled": "The payment wasn't completed. You can try again.",
+      "amount_mismatch": "The payment amount doesn't match the order: we've voided it."
+    },
+    "error_page": {
+      "kicker": "Something went wrong",
+      "title": "We couldn't load this page",
+      "text": "It was an error on our side. Try again in a moment; if it keeps happening, message us on WhatsApp.",
+      "retry": "Try again",
+      "home": "Go to the home page"
+    }
+  },
+  "fr": {
+    "errors": {
+      "default": "L'opération n'a pas pu aboutir. Réessayez dans un instant.",
+      "network": "Nous n'avons pas pu joindre le serveur. Vérifiez votre connexion.",
+      "rate_limited": "Trop de tentatives d'affilée. Patientez une minute et réessayez.",
+      "duplicate": "Un enregistrement avec ces données existe déjà.",
+      "dependent_rows": "Opération impossible : d'autres enregistrements dépendent de celui-ci.",
+      "constraint": "Certaines données ne respectent pas les règles. Vérifiez les quantités et les textes.",
+      "invalid_format": "Certaines données ont un format non valide.",
+      "forbidden": "Vous n'avez pas l'autorisation de faire cela.",
+      "session_expired": "Votre session a expiré. Reconnectez-vous.",
+      "not_found": "Enregistrement introuvable. Quelqu'un l'a peut-être supprimé.",
+      "module_disabled": "Cette fonction n'est pas encore disponible.",
+      "payment_cancelled": "Le paiement n'a pas abouti. Vous pouvez réessayer.",
+      "amount_mismatch": "Le montant payé ne correspond pas à la commande : nous l'avons annulé."
+    }
+  },
+  "it": {
+    "errors": {
+      "default": "Impossibile completare l'azione. Riprova tra un momento.",
+      "network": "Non siamo riusciti a connetterci al server. Controlla la tua connessione.",
+      "rate_limited": "Troppi tentativi consecutivi. Attendi un minuto e riprova.",
+      "duplicate": "Esiste già un record con questi dati.",
+      "dependent_rows": "Impossibile completare: ci sono record che dipendono da questo.",
+      "constraint": "Alcuni dati non rispettano le regole. Controlla quantità e testi.",
+      "invalid_format": "Alcuni dati sono in un formato non valido.",
+      "forbidden": "Non hai il permesso di farlo.",
+      "session_expired": "La tua sessione è scaduta. Accedi di nuovo.",
+      "not_found": "Non abbiamo trovato il record. Forse qualcuno l'ha eliminato.",
+      "module_disabled": "Questa funzione non è ancora disponibile.",
+      "payment_cancelled": "Il pagamento non è andato a buon fine. Puoi riprovare.",
+      "amount_mismatch": "L'importo pagato non corrisponde all'ordine: l'abbiamo annullato."
+    }
+  },
+  "de": {
+    "errors": {
+      "default": "Die Aktion konnte nicht abgeschlossen werden. Versuch es gleich noch einmal.",
+      "network": "Wir konnten keine Verbindung zum Server herstellen. Prüfe deine Internetverbindung.",
+      "rate_limited": "Zu viele Versuche hintereinander. Warte eine Minute und versuch es dann noch einmal.",
+      "duplicate": "Ein Eintrag mit diesen Daten existiert bereits.",
+      "dependent_rows": "Das kann nicht abgeschlossen werden: Es gibt Einträge, die von diesem abhängen.",
+      "constraint": "Einige Angaben entsprechen nicht den Vorgaben. Prüfe die Mengen und Texte.",
+      "invalid_format": "Eine der Angaben hat ein ungültiges Format.",
+      "forbidden": "Dafür hast du keine Berechtigung.",
+      "session_expired": "Deine Sitzung ist abgelaufen. Melde dich erneut an.",
+      "not_found": "Wir haben den Eintrag nicht gefunden. Vielleicht hat ihn jemand gelöscht.",
+      "module_disabled": "Diese Funktion ist noch nicht verfügbar.",
+      "payment_cancelled": "Die Zahlung wurde nicht abgeschlossen. Du kannst es noch einmal versuchen.",
+      "amount_mismatch": "Der Zahlungsbetrag passt nicht zur Bestellung: Wir haben die Zahlung storniert."
+    }
+  },
+  "pt": {
+    "errors": {
+      "default": "Não foi possível concluir a ação. Tente novamente em instantes.",
+      "network": "Não conseguimos nos conectar ao servidor. Verifique a sua conexão.",
+      "rate_limited": "Muitas tentativas seguidas. Espere um minuto e tente novamente.",
+      "duplicate": "Já existe um registro com esses dados.",
+      "dependent_rows": "Não é possível concluir: há registros que dependem deste.",
+      "constraint": "Algum dos dados não segue as regras. Verifique quantidades e textos.",
+      "invalid_format": "Alguns dados estão em um formato inválido.",
+      "forbidden": "Você não tem permissão para fazer isso.",
+      "session_expired": "Sua sessão expirou. Entre novamente.",
+      "not_found": "Não encontramos o registro. Talvez alguém o tenha apagado.",
+      "module_disabled": "Este recurso ainda não está disponível.",
+      "payment_cancelled": "O pagamento não foi concluído. Você pode tentar de novo.",
+      "amount_mismatch": "O valor do pagamento não confere com o do pedido: nós o anulamos."
+    }
+  },
+  "zh": {
+    "errors": {
+      "default": "无法完成此操作。请稍后再试。",
+      "network": "无法连接到服务器。请检查您的网络连接。",
+      "rate_limited": "连续尝试次数过多。请等待一分钟后再试。",
+      "duplicate": "已存在包含相同数据的记录。",
+      "dependent_rows": "无法完成：有其他记录依赖于此记录。",
+      "constraint": "部分数据不符合规则。请检查数量和文字。",
+      "invalid_format": "部分数据格式无效。",
+      "forbidden": "您无权执行此操作。",
+      "session_expired": "您的登录已过期。请重新登录。",
+      "not_found": "找不到该记录。可能已被他人删除。",
+      "module_disabled": "此功能暂不可用。",
+      "payment_cancelled": "付款未完成。你可以再试一次。",
+      "amount_mismatch": "付款金额与订单不符：我们已撤销这笔付款。"
+    }
+  }
+}

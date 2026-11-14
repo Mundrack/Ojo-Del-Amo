@@ -1,0 +1,13 @@
+Copyright (c) 2026 Mateo Puga. Todos los derechos reservados.
+
+Este repositorio y todo su contenido (código, documentación, diseños y
+modelos) son propiedad de su autor. No se concede ninguna licencia de uso,
+copia, modificación ni distribución sin su autorización escrita.
+
+El sistema se desarrolló como proyecto de titulación (Capstone) de Ingeniería
+de Software en la Universidad de las Américas (Quito, Ecuador), para el
+restaurante El Ojo del Amo. Si la universidad exige otra licencia para el
+depósito del trabajo, esta se ajusta (DR32 de docs/21).
+
+Las bibliotecas de terceros que usa el proyecto conservan sus propias
+licencias (ver package.json y package-lock.json).

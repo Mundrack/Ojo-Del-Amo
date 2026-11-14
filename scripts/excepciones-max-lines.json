@@ -1,0 +1,4 @@
+{
+  "$comment": "Archivos que hoy pasan de 300 líneas (H04, docs/21 sección 2). La lista solo puede achicarse: cada fase que parte un archivo lo quita de aquí, y tests/unit/limite-lineas.test.ts falla si queda uno que ya no la necesita.",
+  "files": []
+}

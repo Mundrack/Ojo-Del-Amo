@@ -1,0 +1,3 @@
+# Certificados raíz de esta PC (por ejemplo, el antivirus Avast revisa HTTPS y
+# firma con su propia raíz): son de la máquina, no del proyecto.
+ca/*.crt

@@ -1,0 +1,131 @@
+// Pipeline de CI de El Ojo del Amo para Jenkins (guía: ci/jenkins/README.md).
+// Lee el repositorio privado con una llave de solo lectura, revisa la calidad,
+// prueba por módulos y compila, con la caché medida en cada corrida. No
+// despliega, no toca Supabase y no usa claves reales: el build lleva los mismos
+// valores de relleno que .github/workflows/ci.yml.
+//
+// Modular y reutilizable: la lógica vive en la librería compartida «ojo-ci»
+// (ci/jenkins/libreria: vars/ con los pasos y resources/ con sus scripts), y
+// cada comando es un script de package.json, el mismo de GitHub Actions y Husky.
+@Library('ojo-ci') _
+
+pipeline {
+  agent any
+
+  options {
+    timestamps()
+    timeout(time: 40, unit: 'MINUTES')
+    disableConcurrentBuilds()
+    buildDiscarder(logRotator(numToKeepStr: '30'))
+  }
+
+  parameters {
+    string(name: 'RAMA', defaultValue: 'main', trim: true,
+           description: 'Rama del repositorio privado: main, develop, feature/* o fase/*')
+    booleanParam(name: 'SIMULAR_FALLO', defaultValue: false,
+                 description: 'Agrega una prueba rota al módulo «pedidos», solo en el espacio de trabajo de Jenkins (demostración controlada)')
+    booleanParam(name: 'SIN_CACHE', defaultValue: false,
+                 description: 'Instala y compila en frío (caché de npm vacía y sin .next/cache) para comparar con la caché')
+  }
+
+  environment {
+    REPO = 'git@github.com:ojodelamo/Ojo-Del-Amo.git'
+    CI = 'true'
+    HUSKY = '0'
+    NEXT_TELEMETRY_DISABLED = '1'
+    // Valores públicos de relleno, como en ci.yml: nunca las claves reales.
+    NEXT_PUBLIC_SUPABASE_URL = 'https://ci-build.supabase.co'
+    NEXT_PUBLIC_SUPABASE_ANON_KEY = 'ci-build-anon-key'
+  }
+
+  stages {
+    stage('1 · Repositorio privado') {
+      steps {
+        script { env.ETAPA_FALLIDA = 'Repositorio privado' }
+        git url: env.REPO, branch: params.RAMA, credentialsId: 'github-deploy-key'
+        sh 'rm -rf test-results/jenkins && mkdir -p test-results/jenkins'
+        script {
+          env.ETAPA_FALLIDA = ''
+          env.TIPO_RAMA = ojoTipoDeRama(params.RAMA)
+          env.COMMIT = sh(script: 'git rev-parse HEAD', returnStdout: true).trim()
+          env.SOLO_DOCS = ojoCambios.soloDocumentacion() ? 'true' : 'false'
+          def marcas = (params.SIMULAR_FALLO ? ' · fallo simulado' : '') + (params.SIN_CACHE ? ' · sin caché' : '')
+          currentBuild.description = params.RAMA + marcas
+          echo "Rama ${params.RAMA}: tipo ${env.TIPO_RAMA}; último commit solo de documentación: ${env.SOLO_DOCS}"
+          ojoGithub('pending', 'Jenkins está revisando este commit')
+        }
+      }
+    }
+
+    stage('Dependencias (caché de npm)') {
+      steps {
+        script { ojoCache.npmCi(params.SIN_CACHE) }
+      }
+    }
+
+    stage('2 · Calidad en paralelo') {
+      parallel {
+        stage('Tipos (TypeScript)') {
+          steps { ojoPaso('Tipos', 'npm run typecheck') }
+        }
+        stage('ESLint') {
+          steps { script { ojoCalidad.eslint() } }
+        }
+        stage('Formato (Prettier)') {
+          steps { ojoPaso('Formato', 'npm run format:check') }
+        }
+        stage('Secretos') {
+          steps { ojoPaso('Escaneo de secretos', 'npm run scan:secrets') }
+        }
+      }
+    }
+
+    stage('3 · Pruebas por módulo en paralelo') {
+      steps {
+        script { ojoPruebasPorModulo(params.SIMULAR_FALLO) }
+      }
+    }
+
+    stage('Build (caché de Next.js)') {
+      when {
+        allOf {
+          expression { env.TIPO_RAMA != 'feature' }
+          expression { env.SOLO_DOCS != 'true' }
+        }
+      }
+      steps {
+        script { ojoCache.build(params.SIN_CACHE) }
+      }
+    }
+
+    stage('Revisión completa (solo main)') {
+      when { expression { env.TIPO_RAMA == 'main' } }
+      parallel {
+        stage('Idiomas') {
+          steps { ojoPaso('Idiomas', 'npm run i18n:check') }
+        }
+        stage('Código muerto') {
+          steps { ojoPaso('Código muerto', 'npm run dead-code') }
+        }
+      }
+    }
+  }
+
+  post {
+    always {
+      junit allowEmptyResults: true, testResults: 'test-results/jenkins/junit-*.xml'
+      script { ojoReporte(currentBuild.currentResult) }
+      archiveArtifacts allowEmptyArchive: true, artifacts: 'test-results/jenkins/**'
+    }
+    success {
+      script { ojoNotificar('EXITO') }
+    }
+    failure {
+      script { ojoNotificar('FALLO') }
+    }
+    cleanup {
+      // La prueba rota solo vive en este espacio de trabajo: se borra al terminar.
+      sh 'rm -f tests/unit/pedidos-fallo-controlado.test.ts'
+    }
+  }
+}

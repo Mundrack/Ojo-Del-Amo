@@ -1,0 +1,487 @@
+@import "tailwindcss";
+
+/* -----------------------------------------------------------------
+ * TEMA — dos paletas alternables por [data-theme]
+ * -----------------------------------------------------------------
+ * Los tokens de Tailwind v4 (@theme) apuntan a variables CSS. Los
+ * valores reales de esas variables cambian según data-theme, y con
+ * eso TODA la app cambia de tema sin tener que renombrar clases.
+ *
+ * Default = CLARO. data-theme="dark" activa el modo oscuro.
+ * ---------------------------------------------------------------- */
+
+/* CLARO (default) — crema muy claro con acento dorado más oscuro.
+   F-485 (4-nov): el dueño lo veía «medio café». El fondo era un beige
+   (#f7f2e8) y los brillos y velos usaban --ojo-gold, que en el claro es un
+   café de texto (#80591a, DR30): la portada, el «ojo» y el llamado final se
+   teñían de café. Ahora el fondo es casi blanco y los brillos van con
+   --ojo-glow, el dorado vivo de la marca. */
+:root {
+  --ojo-black: #fcf9f4; /* fondo principal (invertido) */
+  --ojo-charcoal: #ffffff; /* superficies de cards / navbar */
+  --ojo-graphite: #f5efe4; /* superficies elevadas */
+  --ojo-line: #d9d0b8; /* bordes / divisores */
+  --ojo-cream: #1a1817; /* texto principal (invertido) */
+  --ojo-bone: #3a3630; /* texto secundario */
+  --ojo-gold: #80591a; /* dorado profundo: 5,6:1 sobre el crema (DR30, B9.4) */
+  /* Dorado suave: el «hover» de los botones y textos de apoyo (precios,
+     etiquetas). Era #c9a24b, 2,4:1 sobre blanco; ahora pasa el AA (F-485). */
+  --ojo-gold-soft: #8a6522;
+  --ojo-ember: #b04a2b; /* rojo teja (mantiene identidad) */
+  --ojo-red: #b5483c; /* vino claro: solo adorno (el brillo del Yaguarlocro) */
+  --ojo-muted: #6b6459; /* texto muted */
+  /* Estados (H06d, F1): texto legible a 4,5:1 sobre --ojo-black y --ojo-charcoal.
+     Los verifica tests/unit/theme-contrast.test.ts en los dos temas. */
+  --ojo-ok: #1f7a3a; /* pagado, entregado, stock suficiente */
+  --ojo-warn: #8a5a00; /* sin pagar, preparando, stock bajo */
+  --ojo-danger: #b3261e; /* cancelado, sin stock, error */
+  --ojo-info: #1f5fa8; /* en camino, lista para retiro */
+
+  /* Mapa de sectores (H20): cinco tramos de menos a más, distinguibles con daltonismo. */
+  --ojo-zone-1: #e8f1f8;
+  --ojo-zone-2: #b9d4ea;
+  --ojo-zone-3: #7fb0d6;
+  --ojo-zone-4: #3f84b8;
+  --ojo-zone-5: #0f4f86;
+
+  /* Gradientes tema-aware */
+  --card-gradient-a: #ffffff;
+  --card-gradient-b: #fbf7ef;
+  --card-shadow:
+    0 10px 30px -12px rgba(60, 45, 20, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  --glass-bg: rgba(255, 255, 255, 0.62);
+  --glass-border: rgba(50, 40, 20, 0.08);
+  --scroll-track: #f5efe4;
+  --scroll-thumb: #d9d0b8;
+
+  /* Brillos (F-485): nunca texto. El dorado y el coral vivos de la marca,
+     para los degradados, el «ojo» de la portada y la marca de agua. */
+  --ojo-glow: #c9a24b;
+  --ojo-glow-ember: #e06b4c;
+  /* Cuánto tapa el velo la foto de la portada: en el claro, la parrilla
+     oscura bajo un velo de 55 % daba un gris café. */
+  --ojo-hero-veil: 74%;
+
+  color-scheme: light;
+}
+
+/* OSCURO — paleta original */
+:root[data-theme="dark"] {
+  --ojo-black: #0a0a0a;
+  --ojo-charcoal: #141414;
+  --ojo-graphite: #1e1e1e;
+  --ojo-line: #2a2a2a;
+  --ojo-cream: #f5f0e6;
+  --ojo-bone: #e8e2d4;
+  --ojo-gold: #c9a24b;
+  --ojo-gold-soft: #d9b76a;
+  --ojo-ember: #e06b4c; /* más claro que en el tema claro: 5,7:1 sobre las superficies oscuras (H06d) */
+  --ojo-red: #7a1f14;
+  --ojo-muted: #8b8377;
+  --ojo-ok: #6fdc8c;
+  --ojo-warn: #f2c14e;
+  --ojo-danger: #ff8a7a;
+  --ojo-info: #7cc0ff;
+  --ojo-zone-1: #1b2a3a;
+  --ojo-zone-2: #27476a;
+  --ojo-zone-3: #3a6c99;
+  --ojo-zone-4: #6aa0cc;
+  --ojo-zone-5: #a9d0f0;
+
+  --card-gradient-a: #191919;
+  --card-gradient-b: #121212;
+  --card-shadow:
+    0 10px 30px -10px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --glass-bg: rgba(20, 20, 20, 0.55);
+  --glass-border: rgba(255, 255, 255, 0.06);
+  --scroll-track: var(--ojo-charcoal);
+  --scroll-thumb: var(--ojo-line);
+
+  /* En el oscuro, los brillos y el velo de siempre. */
+  --ojo-glow: var(--ojo-gold);
+  --ojo-glow-ember: var(--ojo-ember);
+  --ojo-hero-veil: 55%;
+
+  color-scheme: dark;
+}
+
+/* Una imagen por tema (el logo oficial; `THEME_ONLY_CLASS` de
+   lib/theme-pure.ts y `components/brand/ThemedImage.tsx`): van las dos y se
+   ve solo la del tema activo, ya desde el primer pintado. Fuera de las capas,
+   para ganarle a `flex`, `block` o `inline-flex` de Tailwind. */
+:root[data-theme="dark"] .ojo-solo-claro,
+:root:not([data-theme="dark"]) .ojo-solo-oscuro {
+  display: none;
+}
+
+/* -----------------------------------------------------------------
+ * CELULAR Y TABLETA (fila 2.1 del plan de la fase 2, docs/07)
+ * -----------------------------------------------------------------
+ * Medidas con nombre, iguales en los dos temas. Las barras y ventanas
+ * fijas las usan en sus clases (`pb-[var(--ojo-safe-bottom)]`…).
+ * ---------------------------------------------------------------- */
+:root {
+  /* Zona segura del iPhone (muesca, isla y barra de inicio). Con
+     `viewport-fit=cover` (app/layout.tsx) la página llega a los bordes;
+     estas variables dicen cuánto dejar libre. En una PC valen 0. */
+  --ojo-safe-top: env(safe-area-inset-top, 0px);
+  --ojo-safe-right: env(safe-area-inset-right, 0px);
+  --ojo-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --ojo-safe-left: env(safe-area-inset-left, 0px);
+  /* Lo mínimo que se toca con el dedo (Apple y WCAG 2.5.5): 44 × 44 px. */
+  --ojo-tap-min: 2.75rem;
+  /* Con menos de 16 px, el iPhone acerca la página al enfocar un campo. */
+  --ojo-field-font-min: 16px;
+  /* Alto máximo de una ventana o una hoja: cabe siempre en lo visible (abajo, con dvh). */
+  --ojo-dialog-max-h: 92vh;
+  /* Barra móvil de arriba del panel (Sidebar) y la que deja libre el contenido. */
+  --ojo-panel-bar-h: 3.5rem;
+  /* Lo que ocupa abajo el aviso de bienvenida: escribe su alto medido en
+     `--ojo-notice-space` (WelcomeNotice). La página lo reserva al final, el pie
+     del pedido guiado se detiene encima (GuidedFooter) y el desplazamiento por
+     teclado o por enlace lo respeta: nada queda tapado. (Hasta 6.1 se sumaba
+     la barra «Abrir pedido» del flujo viejo.) */
+  --ojo-notice-space: 0px;
+  --ojo-notice-safe-bottom: var(--ojo-safe-bottom);
+  --ojo-bottom-stack: var(--ojo-notice-space);
+}
+@supports (height: 1dvh) {
+  :root {
+    --ojo-dialog-max-h: 92dvh;
+  }
+}
+
+/* Mapeo de tokens Tailwind → vars temáticas
+   Así clases como `bg-ojo-black` / `text-ojo-cream` cambian de color
+   al cambiar el tema, sin tener que tocar el HTML. */
+@theme {
+  --font-display: "Playfair Display", ui-serif, Georgia, serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+
+  --color-ojo-black: var(--ojo-black);
+  --color-ojo-charcoal: var(--ojo-charcoal);
+  --color-ojo-graphite: var(--ojo-graphite);
+  --color-ojo-line: var(--ojo-line);
+  --color-ojo-cream: var(--ojo-cream);
+  --color-ojo-bone: var(--ojo-bone);
+  --color-ojo-gold: var(--ojo-gold);
+  --color-ojo-gold-soft: var(--ojo-gold-soft);
+  --color-ojo-ember: var(--ojo-ember);
+  --color-ojo-red: var(--ojo-red);
+  --color-ojo-muted: var(--ojo-muted);
+  --color-ojo-ok: var(--ojo-ok);
+  --color-ojo-warn: var(--ojo-warn);
+  --color-ojo-danger: var(--ojo-danger);
+  --color-ojo-info: var(--ojo-info);
+  --color-ojo-glow: var(--ojo-glow);
+  --color-ojo-glow-ember: var(--ojo-glow-ember);
+
+  --radius-xxl: 1.75rem;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+    /* Lo que se enfoca con el teclado o se abre por enlace no queda bajo las barras de abajo (2.1). */
+    scroll-padding-bottom: var(--ojo-bottom-stack);
+  }
+  body {
+    font-family: var(--font-sans);
+    background: var(--ojo-black);
+    color: var(--ojo-cream);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    transition:
+      background-color 0.25s ease,
+      color 0.25s ease;
+    /* 2.1: con el celular de lado, nada bajo la muesca; al final, el lugar de las
+       barras fijas de abajo (o al menos la barra de inicio del iPhone). */
+    padding-left: var(--ojo-safe-left);
+    padding-right: var(--ojo-safe-right);
+    padding-bottom: max(var(--ojo-safe-bottom), var(--ojo-bottom-stack));
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+  ::selection {
+    background: var(--ojo-gold);
+    color: #fff;
+  }
+
+  /* Toque con el dedo (2.1): en pantallas táctiles o de celular, lo que se toca
+     mide al menos 44 px de alto, y 44 × 44 si es solo un icono (lleva
+     `aria-label`, regla F2). Va en la capa base: un `min-h-*` puesto a
+     propósito en el componente (capa utilities) gana por capa. Además todo el
+     selector, también el `:not()`, va dentro de `:where()` y no pesa nada. En
+     la PC con ratón y ventana ancha no cambia nada. Los enlaces cuentan solo
+     cuando se dibujan como botón (flex o grid); los de un párrafo no crecen.
+     Los controles del mapa (MapLibre) quedan como los dibuja la librería. */
+  @media screen and (pointer: coarse), screen and (max-width: 47.98rem) {
+    :where(
+      button,
+      [role="button"],
+      select,
+      summary,
+      a:is(.flex, .inline-flex, .grid, .inline-grid),
+      input:not(
+        [type="checkbox"],
+        [type="radio"],
+        [type="range"],
+        [type="color"],
+        [type="hidden"],
+        [type="file"]
+      )
+    ):where(:not(.maplibregl-map *)) {
+      min-height: var(--ojo-tap-min);
+    }
+    :where(button, [role="button"], a:is(.flex, .inline-flex, .grid, .inline-grid)):where(
+        [aria-label],
+        :has(> svg:only-child)
+      ):where(:not(.maplibregl-map *)) {
+      min-width: var(--ojo-tap-min);
+    }
+  }
+}
+
+/* Scrollbar minimalista, solo con ratón (T3, B9.4): en una pantalla táctil
+   quedan las del sistema, que flotan sobre la página. Con estas, WebKit les
+   reservaba 8 px de cada lado y descuadraba lo fijo abajo (el aviso de
+   bienvenida tapaba el final del pie). */
+@media (pointer: fine) {
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--scroll-track);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--scroll-thumb);
+    border-radius: 6px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--ojo-gold);
+  }
+}
+
+/* Gradientes utilitarios */
+.gradient-radial-gold {
+  background:
+    radial-gradient(
+      1200px 600px at 50% -10%,
+      color-mix(in oklab, var(--ojo-glow) 35%, transparent),
+      transparent 60%
+    ),
+    radial-gradient(
+      800px 400px at 100% 100%,
+      color-mix(in oklab, var(--ojo-glow-ember) 22%, transparent),
+      transparent 60%
+    );
+}
+
+/* Velo de la foto de la portada (Hero): el color del fondo del tema, con lo
+   que diga --ojo-hero-veil. */
+.hero-veil {
+  background: color-mix(in oklab, var(--ojo-black) var(--ojo-hero-veil), transparent);
+}
+
+.gradient-text-gold {
+  background: linear-gradient(
+    90deg,
+    color-mix(in oklab, var(--ojo-gold) 90%, white),
+    var(--ojo-gold) 45%,
+    color-mix(in oklab, var(--ojo-gold) 75%, black)
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.glass {
+  background: var(--glass-bg);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  border: 1px solid var(--glass-border);
+}
+
+.card-elevated {
+  background: linear-gradient(
+    180deg,
+    var(--card-gradient-a) 0%,
+    var(--card-gradient-b) 100%
+  );
+  border: 1px solid var(--ojo-line);
+  box-shadow: var(--card-shadow);
+}
+
+/* Al imprimir (roles de pago, G12): página en blanco, sin el grano y con las
+   tarjetas sin fondo, borde ni sombra, aunque el navegador imprima los
+   fondos. Va aquí y no como `print:` en los componentes porque estas reglas
+   no están en una capa de Tailwind y le ganan a cualquier utilidad. */
+@media print {
+  body {
+    background: #fff;
+    color: #000;
+  }
+  .grain::before {
+    display: none;
+  }
+  .card-elevated {
+    background: none;
+    border: 0;
+    box-shadow: none;
+  }
+}
+
+.divider-gold {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--ojo-gold), transparent);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Input estándar temático — reemplaza los .input locales que había en
+   cada formulario. Cambia solo la parte visual, no afecta funcionalidad. */
+.input {
+  width: 100%;
+  height: 2.75rem;
+  padding: 0 1rem;
+  background: transparent;
+  border: 1px solid var(--ojo-line);
+  border-radius: 0.75rem;
+  color: var(--ojo-cream);
+  transition: border-color 0.2s;
+  font-size: 16px;
+}
+.input:focus {
+  outline: none;
+  border-color: var(--ojo-gold);
+}
+
+/* B9.4: un campo con aviso (`aria-invalid`, `useFieldErrors`) se ve con el
+   borde rojo mientras no tiene el foco; con el foco queda el dorado (el foco
+   se sigue viendo) y el mensaje de debajo dice por qué. Fuera de las capas:
+   le gana a los bordes de Tailwind de cada campo. */
+:is(input, select, textarea)[aria-invalid="true"]:not(:focus) {
+  border-color: var(--ojo-danger);
+}
+
+/* Campos sin zoom (2.1): en pantallas táctiles o de celular, la letra de un
+   campo nunca baja de 16 px (con menos, el iPhone acerca la página al
+   enfocarlo). Va fuera de las capas para ganarle a `text-sm` y `text-xs`, que
+   siguen valiendo en la PC. Hoy ningún campo usa una letra más grande. */
+@media screen and (pointer: coarse), screen and (max-width: 47.98rem) {
+  /* `:is()` pesa como `input:not([type])`: le gana también a `.input` y a los
+     estilos globales de un formulario que todavía fijan 15 px (MenuItemForm). */
+  :is(
+    input:not(
+      [type="checkbox"],
+      [type="radio"],
+      [type="range"],
+      [type="color"],
+      [type="hidden"],
+      [type="file"],
+      [type="button"],
+      [type="submit"],
+      [type="reset"],
+      [type="image"]
+    ),
+    select,
+    textarea
+  ) {
+    font-size: var(--ojo-field-font-min);
+  }
+}
+
+/* Listas desplegables legibles en los dos temas (H03). Con fondo
+   transparente, Chrome y Edge en Windows pintan las opciones en blanco y el
+   texto heredaba el crema del tema oscuro: blanco sobre blanco. Las listas
+   llevan el fondo y el texto del tema; en iOS y Android la lista es nativa y
+   sigue el tema del sistema. */
+select,
+select.input {
+  background-color: var(--ojo-charcoal);
+  color: var(--ojo-cream);
+}
+select option,
+select optgroup {
+  background-color: var(--ojo-charcoal);
+  color: var(--ojo-cream);
+}
+select option:checked {
+  background-color: var(--ojo-graphite);
+  color: var(--ojo-gold);
+}
+select option:disabled {
+  color: var(--ojo-muted);
+}
+
+/* Titileo rojo para pedidos nuevos sin confirmar (dashboard y órdenes) */
+@keyframes dashboard-pulse-red {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(239, 68, 68, 0);
+  }
+}
+.animate-dashboard-pulse {
+  animation: dashboard-pulse-red 1.6s ease-in-out infinite;
+}
+
+/* Insumo sin stock en Inventario (antes un <style jsx global> en cada tarjeta) */
+@keyframes inventory-alert {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.28);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(239, 68, 68, 0);
+  }
+}
+.animate-inventory-alert {
+  animation: inventory-alert 2.2s ease-in-out infinite;
+}
+
+/* Menos movimiento (H33, A11Y-05): si el sistema lo pide, nada titila; las
+   alertas quedan marcadas con un anillo fijo. El giro de «cargando» se queda. */
+@media (prefers-reduced-motion: reduce) {
+  .animate-dashboard-pulse,
+  .animate-inventory-alert {
+    animation: none;
+    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.45);
+  }
+  .animate-pulse,
+  .animate-bounce,
+  .animate-ping {
+    animation: none;
+  }
+}
+
+/* Grano decorativo (solo se aprecia en oscuro) */
+.grain::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.06 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+  opacity: 0.5;
+  z-index: 1;
+  mix-blend-mode: overlay;
+}
+:root:not([data-theme="dark"]) .grain::before {
+  /* En el claro el grano ensuciaba el crema (F-485): no va. */
+  display: none;
+}

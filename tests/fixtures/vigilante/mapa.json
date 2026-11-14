@@ -1,0 +1,32 @@
+{
+  "https://www.registroficial.gob.ec/feed/": "ro-feed.xml",
+  "https://www.registroficial.gob.ec/suplemento-prueba-999/": "ro-edicion.html",
+  "https://esacc.corteconstitucional.gob.ec/storage/api/v1/10_DWL_FL/eyJjYXJwZXRhIjoicm8iLCJ1dWlkIjoicHJ1ZWJhLTIwOTkucGRmIn0=": {
+    "file": "registro-oficial-prueba.pdf",
+    "type": "application/pdf"
+  },
+  "https://www.registroficial.gob.ec/255776-2/": "ro-listado.html",
+  "https://www.sri.gob.ec/doc-gaceta-tributaria?biblioteca=Resoluciones": "sri-resoluciones.html",
+  "https://www.sri.gob.ec/o/sri-portlet-biblioteca-alfresco-internet/descargar/uuid-prueba/Catastro.xlsx": "catastro-sharedStrings.xml",
+  "https://www.sri.gob.ec/formularios-e-instructivos1": "sri-formularios.html",
+  "https://www.sri.gob.ec/calendario-responsabilidades-tributarias": "sri-calendario.html",
+  "https://www.trabajo.gob.ec/wp-json/wp/v2/media?search=salario&orderby=date&order=desc": {
+    "status": 503
+  },
+  "https://www.trabajo.gob.ec/acuerdos-ministeriales/": "mtdh-acuerdos.html",
+  "https://www.trabajo.gob.ec/feed/": "mtdh-feed.xml",
+  "https://app.iess.gob.ec/iess-gestion-resolucion-publico-web/": "iess-cd.html",
+  "https://www.iess.gob.ec/documents/13718/54965/Tasasdeaportacion.pdf": {
+    "file": "iess-tasas-prueba.pdf",
+    "type": "application/pdf"
+  },
+  "https://www.ecuadorencifras.gob.ec/documentos/web-inec/Inflacion/2098/noviembre/BOLETIN_TECNICO_IPC_2098_11.pdf": {
+    "file": "inec-boletin-nov.pdf",
+    "type": "application/pdf"
+  },
+  "https://www.ecuadorencifras.gob.ec/feed/": "inec-feed.xml",
+  "https://www.registroficial.gob.ec/suplemento-prueba-998/": "ro-edicion-998.html",
+  "https://esacc.corteconstitucional.gob.ec/storage/api/v1/10_DWL_FL/eyJjYXJwZXRhIjoicm8iLCJ1dWlkIjoicHJ1ZWJhLTk5OC5wZGYifQ==": {
+    "status": 503
+  }
+}

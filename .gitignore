@@ -1,0 +1,70 @@
+# deps
+/node_modules
+/.pnp
+.pnp.js
+.yarn/install-state.gz
+
+# testing
+/coverage
+
+# next.js
+/.next/
+/out/
+
+# production
+/build
+
+# misc
+.DS_Store
+*.pem
+
+# documentos sueltos en la raíz (capturas, borradores): nunca al repo
+/*.docx
+/*.xlsx
+/*.pptx
+
+# firma electrónica del SRI (.p12/.pfx): nunca en el repo (docs/21, H01)
+*.p12
+*.pfx
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# local env files (contienen secretos). F-178: cualquier .env*, salvo un
+# ejemplo sin valores.
+.env*
+!.env.example
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+# supabase
+.branches
+.temp
+
+# archivo con credenciales descargadas de Supabase (nunca subir)
+env.download
+
+# salidas de Playwright (cada corrida local las reescribe; H06c)
+/test-results/
+/playwright-report/
+
+# runtime de ONNX que copia scripts/copiar-ort.mjs antes de build y dev (H10)
+/public/ort/
+/public/draco/
+/public/maplibre/
+
+# copias de trabajo aisladas de los agentes de Claude Code (git worktree)
+/.claude/worktrees/
+
+# Graphify: el grafo se arma en local y no se sube (docs/35)
+/graphify-out/
+
+# Carpeta local de Codex (OpenAI): no se sube.
+.codex/

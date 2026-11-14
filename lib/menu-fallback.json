@@ -1,0 +1,758 @@
+[
+  {
+    "name": "Rack de Cordero",
+    "category": "especialidades",
+    "price": 16.5,
+    "description": "Corte tipo francés con cinco piezas individuales con hueso, asado para resaltar la suavidad y sabor natural del cordero.",
+    "variants": null,
+    "combo_extra_price": null,
+    "weight_grams": null,
+    "availability_note": null,
+    "sort_order": 1
+  },
+  {
+    "name": "T-Bone de Cordero",
+    "category": "especialidades",
+    "price": 14,
+    "description": "Corte especial a la parrilla que combina jugosidad y sabor intenso.",
+    "variants": null,
+    "combo_extra_price": null,
+    "weight_grams": 350,
+    "availability_note": null,
+    "sort_order": 2
+  },
+  {
+    "name": "Corte de Brazo y Pierna",
+    "category": "especialidades",
+    "price": 10.5,
+    "description": "Corte tradicional de cordero, jugoso y lleno de sabor.",
+    "variants": null,
+    "combo_extra_price": null,
+    "weight_grams": 350,
+    "availability_note": null,
+    "sort_order": 3
+  },
+  {
+    "name": "Seco de Chivo",
+    "category": "tradicion",
+    "price": 8.5,
+    "description": "Plato tradicional ecuatoriano.",
+    "variants": null,
+    "combo_extra_price": null,
+    "weight_grams": null,
+    "availability_note": null,
+    "sort_order": 10
+  },
+  {
+    "name": "Yaguarlocro",
+    "category": "tradicion",
+    "price": 6.5,
+    "description": "Sopa tradicional ecuatoriana.",
+    "variants": null,
+    "combo_extra_price": null,
+    "weight_grams": null,
+    "availability_note": "Solo sábados y domingos",
+    "sort_order": 11
+  },
+  {
+    "name": "Bife de Res",
+    "category": "parrilla",
+    "price": 11,
+    "description": "A la parrilla, acompañado de vegetales salteados y papas cocidas a las finas hierbas.",
+    "variants": null,
+    "combo_extra_price": null,
+    "weight_grams": 350,
+    "availability_note": null,
+    "sort_order": 20
+  },
+  {
+    "name": "Costillas de Cerdo Baby Back",
+    "category": "parrilla",
+    "price": 11.5,
+    "description": "Costillas jugosas con acompañantes de la casa.",
+    "variants": null,
+    "combo_extra_price": null,
+    "weight_grams": 450,
+    "availability_note": null,
+    "sort_order": 21
+  },
+  {
+    "name": "Filete de Pollo",
+    "category": "parrilla",
+    "price": 8,
+    "description": "Pollo a la parrilla con acompañantes.",
+    "variants": null,
+    "combo_extra_price": null,
+    "weight_grams": 350,
+    "availability_note": null,
+    "sort_order": 22
+  },
+  {
+    "name": "Salmón",
+    "category": "parrilla",
+    "price": 15.5,
+    "description": "Salmón fresco con acompañantes.",
+    "variants": null,
+    "combo_extra_price": null,
+    "weight_grams": 250,
+    "availability_note": null,
+    "sort_order": 23
+  },
+  {
+    "name": "Super Parrillada Personal",
+    "category": "parrilla",
+    "price": 14.5,
+    "description": "550g de proteína, 2 chorizos parrilleros, mix de vegetales, papas fritas y gaseosa.",
+    "variants": null,
+    "combo_extra_price": null,
+    "weight_grams": 550,
+    "availability_note": null,
+    "sort_order": 24
+  },
+  {
+    "name": "Picada de Pollo",
+    "category": "entradas",
+    "price": 5.25,
+    "description": "Pollo, papas fritas y salsa de la casa.",
+    "variants": null,
+    "combo_extra_price": null,
+    "weight_grams": null,
+    "availability_note": null,
+    "sort_order": 30
+  },
+  {
+    "name": "Picada de Chorizo",
+    "category": "entradas",
+    "price": 5.25,
+    "description": "Chorizo, papas fritas y salsa de la casa.",
+    "variants": null,
+    "combo_extra_price": null,
+    "weight_grams": null,
+    "availability_note": null,
+    "sort_order": 31
+  },
+  {
+    "name": "Picada Mixta",
+    "category": "entradas",
+    "price": 7.25,
+    "description": "Pollo, chorizo, papas fritas y salsa de la casa.",
+    "variants": null,
+    "combo_extra_price": null,
+    "weight_grams": null,
+    "availability_note": null,
+    "sort_order": 32
+  },
+  {
+    "name": "Oveja Negra",
+    "category": "hamburguesas_cordero",
+    "price": null,
+    "description": "160g de carne premium de cordero, queso cheddar, tocino, cebolla caramelizada, salsa de la casa y lechuga fresca.",
+    "variants": [
+      {
+        "key": "normal",
+        "label": "Normal",
+        "price": 5.5
+      },
+      {
+        "key": "doble",
+        "label": "Doble",
+        "price": 7
+      },
+      {
+        "key": "triple",
+        "label": "Triple",
+        "price": 8.5
+      }
+    ],
+    "combo_extra_price": 2,
+    "weight_grams": 160,
+    "availability_note": null,
+    "sort_order": 40
+  },
+  {
+    "name": "Jack Daniel's Cordero",
+    "category": "hamburguesas_cordero",
+    "price": null,
+    "description": "160g de carne premium de cordero, salsa Jack Daniel's, queso provolone ahumado, tocino, salsa de la casa y lechuga fresca.",
+    "variants": [
+      {
+        "key": "normal",
+        "label": "Normal",
+        "price": 6.25
+      },
+      {
+        "key": "doble",
+        "label": "Doble",
+        "price": 7.75
+      },
+      {
+        "key": "triple",
+        "label": "Triple",
+        "price": 9.25
+      }
+    ],
+    "combo_extra_price": 2,
+    "weight_grams": 160,
+    "availability_note": null,
+    "sort_order": 41
+  },
+  {
+    "name": "Piña Lamb",
+    "category": "hamburguesas_cordero",
+    "price": null,
+    "description": "160g de carne premium de cordero, piña a la parrilla, queso provolone ahumado, tocino, salsa de la casa, salsa BBQ y lechuga fresca.",
+    "variants": [
+      {
+        "key": "normal",
+        "label": "Normal",
+        "price": 6.25
+      },
+      {
+        "key": "doble",
+        "label": "Doble",
+        "price": 7.75
+      },
+      {
+        "key": "triple",
+        "label": "Triple",
+        "price": 9.25
+      }
+    ],
+    "combo_extra_price": 2,
+    "weight_grams": 160,
+    "availability_note": null,
+    "sort_order": 42
+  },
+  {
+    "name": "Big Smash",
+    "category": "hamburguesas_res",
+    "price": null,
+    "description": "200g de carne premium de res, doble queso cheddar, doble tocino, cebolla caramelizada, salsa de la casa y lechuga fresca.",
+    "variants": [
+      {
+        "key": "normal",
+        "label": "Normal",
+        "price": 6
+      },
+      {
+        "key": "triple",
+        "label": "Triple",
+        "price": 9
+      }
+    ],
+    "combo_extra_price": 2,
+    "weight_grams": 200,
+    "availability_note": null,
+    "sort_order": 50
+  },
+  {
+    "name": "Jack Daniel's Res",
+    "category": "hamburguesas_res",
+    "price": null,
+    "description": "140g de carne premium de res, salsa Jack Daniel's, queso provolone ahumado, tocino, salsa de la casa y lechuga fresca.",
+    "variants": [
+      {
+        "key": "normal",
+        "label": "Normal",
+        "price": 5.25
+      },
+      {
+        "key": "doble",
+        "label": "Doble",
+        "price": 6.75
+      },
+      {
+        "key": "triple",
+        "label": "Triple",
+        "price": 8.25
+      }
+    ],
+    "combo_extra_price": 2,
+    "weight_grams": 140,
+    "availability_note": null,
+    "sort_order": 51
+  },
+  {
+    "name": "Piña Grill",
+    "category": "hamburguesas_res",
+    "price": null,
+    "description": "140g de carne premium de res, piña a la parrilla, queso provolone ahumado, tocino, salsa de la casa, salsa BBQ y lechuga fresca.",
+    "variants": [
+      {
+        "key": "normal",
+        "label": "Normal",
+        "price": 5.25
+      },
+      {
+        "key": "doble",
+        "label": "Doble",
+        "price": 6.75
+      },
+      {
+        "key": "triple",
+        "label": "Triple",
+        "price": 8.25
+      }
+    ],
+    "combo_extra_price": 2,
+    "weight_grams": 140,
+    "availability_note": null,
+    "sort_order": 52
+  },
+  {
+    "name": "Hamburguesa de Pollo",
+    "category": "hamburguesas_pollo",
+    "price": null,
+    "description": "140g de pollo, tocino ahumado, doble queso cheddar, salsa honey mustard y lechuga fresca.",
+    "variants": [
+      {
+        "key": "normal",
+        "label": "Normal",
+        "price": 5.75
+      },
+      {
+        "key": "doble",
+        "label": "Doble",
+        "price": 7.25
+      },
+      {
+        "key": "triple",
+        "label": "Triple",
+        "price": 8.75
+      }
+    ],
+    "combo_extra_price": 2,
+    "weight_grams": 140,
+    "availability_note": null,
+    "sort_order": 60
+  },
+  {
+    "name": "Nuggets de Pollo (Infantil)",
+    "category": "menu_infantil",
+    "price": 6,
+    "description": "Incluye papas fritas, Jugo del Valle y una sorpresa.",
+    "variants": null,
+    "combo_extra_price": null,
+    "weight_grams": null,
+    "availability_note": null,
+    "sort_order": 70
+  },
+  {
+    "name": "Hamburguesa de Res (Infantil)",
+    "category": "menu_infantil",
+    "price": 6,
+    "description": "Incluye papas fritas, Jugo del Valle y una sorpresa.",
+    "variants": null,
+    "combo_extra_price": null,
+    "weight_grams": null,
+    "availability_note": null,
+    "sort_order": 71
+  },
+  {
+    "name": "Huevo",
+    "category": "extras",
+    "price": 1,
+    "description": null,
+    "variants": null,
+    "combo_extra_price": null,
+    "weight_grams": null,
+    "availability_note": null,
+    "sort_order": 80
+  },
+  {
+    "name": "Tocino",
+    "category": "extras",
+    "price": 0.9,
+    "description": null,
+    "variants": null,
+    "combo_extra_price": null,
+    "weight_grams": null,
+    "availability_note": null,
+    "sort_order": 81
+  },
+  {
+    "name": "Queso",
+    "category": "extras",
+    "price": 0.8,
+    "description": null,
+    "variants": null,
+    "combo_extra_price": null,
+    "weight_grams": null,
+    "availability_note": null,
+    "sort_order": 82
+  },
+  {
+    "name": "Piña",
+    "category": "extras",
+    "price": 1.5,
+    "description": null,
+    "variants": null,
+    "combo_extra_price": null,
+    "weight_grams": null,
+    "availability_note": null,
+    "sort_order": 83
+  },
+  {
+    "name": "Papas fritas",
+    "category": "porciones",
+    "price": 2.25,
+    "description": null,
+    "variants": null,
+    "combo_extra_price": null,
+    "weight_grams": null,
+    "availability_note": null,
+    "sort_order": 90
+  },
+  {
+    "name": "Papas salteadas",
+    "category": "porciones",
+    "price": 2.25,
+    "description": null,
+    "variants": null,
+    "combo_extra_price": null,
+    "weight_grams": null,
+    "availability_note": null,
+    "sort_order": 91
+  },
+  {
+    "name": "Arroz",
+    "category": "porciones",
+    "price": 2,
+    "description": null,
+    "variants": null,
+    "combo_extra_price": null,
+    "weight_grams": null,
+    "availability_note": null,
+    "sort_order": 92
+  },
+  {
+    "name": "Vegetales salteados",
+    "category": "porciones",
+    "price": 2,
+    "description": null,
+    "variants": null,
+    "combo_extra_price": null,
+    "weight_grams": null,
+    "availability_note": null,
+    "sort_order": 93
+  },
+  {
+    "name": "Ensalada fresca",
+    "category": "porciones",
+    "price": 2.5,
+    "description": null,
+    "variants": null,
+    "combo_extra_price": null,
+    "weight_grams": null,
+    "availability_note": null,
+    "sort_order": 94
+  },
+  {
+    "name": "Aguacate",
+    "category": "porciones",
+    "price": 1,
+    "description": null,
+    "variants": null,
+    "combo_extra_price": null,
+    "weight_grams": null,
+    "availability_note": null,
+    "sort_order": 95
+  },
+  {
+    "name": "Piña a la parrilla",
+    "category": "porciones",
+    "price": 1.5,
+    "description": null,
+    "variants": null,
+    "combo_extra_price": null,
+    "weight_grams": null,
+    "availability_note": null,
+    "sort_order": 96
+  },
+  {
+    "name": "Porción de seco de chivo",
+    "category": "porciones",
+    "price": 6.75,
+    "description": null,
+    "variants": null,
+    "combo_extra_price": null,
+    "weight_grams": null,
+    "availability_note": null,
+    "sort_order": 97
+  },
+  {
+    "name": "Chorizo cuencano (3 unidades)",
+    "category": "porciones",
+    "price": 2.25,
+    "description": null,
+    "variants": null,
+    "combo_extra_price": null,
+    "weight_grams": null,
+    "availability_note": null,
+    "sort_order": 98
+  },
+  {
+    "name": "Gaseosa personal",
+    "category": "bebidas",
+    "price": 1,
+    "description": null,
+    "variants": null,
+    "combo_extra_price": null,
+    "weight_grams": null,
+    "availability_note": null,
+    "sort_order": 100
+  },
+  {
+    "name": "Agua sin gas",
+    "category": "bebidas",
+    "price": 1.15,
+    "description": null,
+    "variants": null,
+    "combo_extra_price": null,
+    "weight_grams": null,
+    "availability_note": null,
+    "sort_order": 101
+  },
+  {
+    "name": "Agua mineral",
+    "category": "bebidas",
+    "price": 1.3,
+    "description": null,
+    "variants": null,
+    "combo_extra_price": null,
+    "weight_grams": null,
+    "availability_note": null,
+    "sort_order": 102
+  },
+  {
+    "name": "Fuze Tea",
+    "category": "bebidas",
+    "price": 1.3,
+    "description": null,
+    "variants": null,
+    "combo_extra_price": null,
+    "weight_grams": null,
+    "availability_note": null,
+    "sort_order": 103
+  },
+  {
+    "name": "Jugo del Valle",
+    "category": "bebidas",
+    "price": 1.25,
+    "description": null,
+    "variants": null,
+    "combo_extra_price": null,
+    "weight_grams": null,
+    "availability_note": null,
+    "sort_order": 104
+  },
+  {
+    "name": "Té helado",
+    "category": "bebidas",
+    "price": 2.75,
+    "description": null,
+    "variants": null,
+    "combo_extra_price": null,
+    "weight_grams": null,
+    "availability_note": null,
+    "sort_order": 105
+  },
+  {
+    "name": "Limonada",
+    "category": "bebidas",
+    "price": 2,
+    "description": null,
+    "variants": null,
+    "combo_extra_price": null,
+    "weight_grams": null,
+    "availability_note": null,
+    "sort_order": 106
+  },
+  {
+    "name": "Jugo natural",
+    "category": "bebidas",
+    "price": 2,
+    "description": null,
+    "variants": null,
+    "combo_extra_price": null,
+    "weight_grams": null,
+    "availability_note": null,
+    "sort_order": 107
+  },
+  {
+    "name": "Jarra de jugo natural",
+    "category": "bebidas",
+    "price": 4.5,
+    "description": null,
+    "variants": null,
+    "combo_extra_price": null,
+    "weight_grams": null,
+    "availability_note": null,
+    "sort_order": 108
+  },
+  {
+    "name": "Café americano",
+    "category": "bebidas",
+    "price": 1.5,
+    "description": null,
+    "variants": null,
+    "combo_extra_price": null,
+    "weight_grams": null,
+    "availability_note": null,
+    "sort_order": 109
+  },
+  {
+    "name": "Té caliente",
+    "category": "bebidas",
+    "price": 1.5,
+    "description": null,
+    "variants": null,
+    "combo_extra_price": null,
+    "weight_grams": null,
+    "availability_note": null,
+    "sort_order": 110
+  },
+  {
+    "name": "Botella Gato Negro",
+    "category": "cocteles",
+    "price": 19,
+    "description": null,
+    "variants": null,
+    "combo_extra_price": null,
+    "weight_grams": null,
+    "availability_note": null,
+    "sort_order": 120
+  },
+  {
+    "name": "Copa de vino",
+    "category": "cocteles",
+    "price": 6,
+    "description": null,
+    "variants": null,
+    "combo_extra_price": null,
+    "weight_grams": null,
+    "availability_note": null,
+    "sort_order": 121
+  },
+  {
+    "name": "Mojito frutos rojos",
+    "category": "cocteles",
+    "price": 4.5,
+    "description": null,
+    "variants": null,
+    "combo_extra_price": null,
+    "weight_grams": null,
+    "availability_note": null,
+    "sort_order": 122
+  },
+  {
+    "name": "Mojito maracuyá",
+    "category": "cocteles",
+    "price": 4.5,
+    "description": null,
+    "variants": null,
+    "combo_extra_price": null,
+    "weight_grams": null,
+    "availability_note": null,
+    "sort_order": 123
+  },
+  {
+    "name": "Mojito limón",
+    "category": "cocteles",
+    "price": 4.5,
+    "description": null,
+    "variants": null,
+    "combo_extra_price": null,
+    "weight_grams": null,
+    "availability_note": null,
+    "sort_order": 124
+  },
+  {
+    "name": "Cuba libre",
+    "category": "cocteles",
+    "price": 4.5,
+    "description": null,
+    "variants": null,
+    "combo_extra_price": null,
+    "weight_grams": null,
+    "availability_note": null,
+    "sort_order": 125
+  },
+  {
+    "name": "Promoción 3 cócteles",
+    "category": "cocteles",
+    "price": 12,
+    "description": null,
+    "variants": null,
+    "combo_extra_price": null,
+    "weight_grams": null,
+    "availability_note": null,
+    "sort_order": 126
+  },
+  {
+    "name": "Club personal",
+    "category": "cervezas",
+    "price": 2.5,
+    "description": null,
+    "variants": null,
+    "combo_extra_price": null,
+    "weight_grams": null,
+    "availability_note": null,
+    "sort_order": 130
+  },
+  {
+    "name": "Club grande",
+    "category": "cervezas",
+    "price": 3.75,
+    "description": null,
+    "variants": null,
+    "combo_extra_price": null,
+    "weight_grams": null,
+    "availability_note": null,
+    "sort_order": 131
+  },
+  {
+    "name": "Pilsener grande",
+    "category": "cervezas",
+    "price": 3.5,
+    "description": null,
+    "variants": null,
+    "combo_extra_price": null,
+    "weight_grams": null,
+    "availability_note": null,
+    "sort_order": 132
+  },
+  {
+    "name": "Corona",
+    "category": "cervezas",
+    "price": 2.75,
+    "description": null,
+    "variants": null,
+    "combo_extra_price": null,
+    "weight_grams": null,
+    "availability_note": null,
+    "sort_order": 133
+  },
+  {
+    "name": "Michelada",
+    "category": "micheladas",
+    "price": 3.5,
+    "description": null,
+    "variants": null,
+    "combo_extra_price": null,
+    "weight_grams": null,
+    "availability_note": null,
+    "sort_order": 140
+  },
+  {
+    "name": "Promoción 3 micheladas",
+    "category": "micheladas",
+    "price": 10,
+    "description": null,
+    "variants": null,
+    "combo_extra_price": null,
+    "weight_grams": null,
+    "availability_note": null,
+    "sort_order": 141
+  }
+]

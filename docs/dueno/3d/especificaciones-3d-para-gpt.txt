@@ -1,0 +1,346 @@
+EL OJO DEL AMO · ESPECIFICACIONES 3D PARA GPT
+21 de octubre de 2026 · reemplaza la parte de modelos del prompt del 14-oct
+
+======================================================================
+CÓMO USAR ESTE ARCHIVO (para Mateo)
+======================================================================
+
+1. Abre ChatGPT, de preferencia un modelo que pueda ejecutar Python y crear
+   archivos para descargar.
+2. Copia el PROMPT 1 (kit de hamburguesas), desde «COPIA DESDE AQUÍ» hasta
+   «HASTA AQUÍ». Pégalo y adjunta 3 fotos: big-smash, oveja-negra-doble y
+   de-pina.
+3. Cuando te dé el archivo kit_hamburguesas.glb y su informe, déjalo en la
+   raíz del proyecto, como hiciste con el zip de fotos, y avísame. Yo lo
+   reviso con un programa, lo comprimo sin tocar los nombres y lo pruebo en la
+   app local.
+4. Después, el PROMPT 2 (platos servidos): un chat por plato, con su foto y
+   su bloque de partes. Empieza por la parrillada de pollo.
+5. El PROMPT 3 (porciones) va al final; no es urgente.
+6. El PROMPT 4 es para que se vea como comida real (Meshy o Tripo y
+   Blender). Úsalo solo si lo de ChatGPT se ve muy «de dibujo».
+
+Lo que aprendimos del intento del 20-oct: ChatGPT puso bien los nombres, pero
+dejó todas las piezas a la misma altura y sin texturas (colores planos). Con
+este archivo la altura ya no importa en los kits, porque la web arma sola cada
+hamburguesa según su receta. Las texturas sí importan.
+
+
+======================================================================
+QUÉ CAMBIÓ DESDE EL 14-OCT (para el registro)
+======================================================================
+
+- Ya no hace falta un archivo por hamburguesa. Hay UN kit con cada
+  ingrediente una sola vez. La web arma cada hamburguesa apilando las piezas
+  en el orden de la receta del panel. Así quitar, agregar, doble, triple y
+  extra son solo cambios en la torre.
+- El origen de cada pieza es el centro del plano donde se apoya. Lo que
+  cuelga (queso derretido, bordes de la lechuga) queda por debajo del origen.
+  La web pone cada pieza sobre la anterior usando su alto real.
+- Una pieza puede tener varias partes o materiales DENTRO de su objeto: la
+  web la reconoce por el nombre del objeto.
+- Piezas nuevas: aguacate, carne_smash (Big Smash) y base_hamburguesa (la
+  tabla con papel kraft). También los platos servidos, que llevan «ranuras»
+  para las porciones que el cliente agrega, y el kit de porciones.
+- ChatGPT puede entregar hasta 8 MB sin comprimir. Yo comprimo cada archivo
+  con Draco, sin tocar los nombres, hasta 1,5 MB o menos, que es el límite
+  de la app.
+
+
+======================================================================
+PROMPT 1 · KIT DE HAMBURGUESAS (kit_hamburguesas.glb)
+Adjunta: big-smash, oveja-negra-doble y de-pina
+======================================================================
+
+----- COPIA DESDE AQUÍ -----
+
+Hola. Necesito que crees un archivo 3D para la web de mi restaurante, El Ojo del Amo, en Quito. Te adjunto fotos reales de nuestras hamburguesas: úsalas para que los colores, las formas y los detalles se parezcan.
+
+PARA QUÉ ES
+En la web, el cliente abre una hamburguesa y la ve en 3D. La gira con el dedo, toca «Separar ingredientes» y las capas se separan hacia arriba. Además la personaliza: quita la lechuga, agrega huevo o pide doble carne. La web ARMA cada hamburguesa sola: apila las piezas según la receta y reconoce cada una SOLO por su nombre. Por eso no necesito una hamburguesa armada. Necesito un KIT con cada ingrediente suelto, una sola vez y con su nombre exacto.
+
+EL ARCHIVO: kit_hamburguesas.glb
+1. glTF 2.0 binario (.glb): un solo archivo con todo adentro, también las texturas.
+2. Un objeto (nodo) por pieza, con el NOMBRE EXACTO de la lista: minúsculas, sin tildes, sin ñ y sin espacios. La malla puede llamarse igual. Si una pieza necesita varias partes o materiales, quedan DENTRO de ese objeto, nunca como objetos sueltos con otros nombres.
+3. Cada pieza va UNA sola vez (una carne, una lámina de queso): la web la repite para el doble, el triple o el extra.
+4. Tamaño real en metros, según la lista de abajo. Eje Y hacia arriba.
+5. ORIGEN de cada pieza (su punto 0,0,0): el centro del plano donde se apoya sobre la capa de abajo.
+   - Todo queda por encima de ese plano (Y positiva), salvo lo que cuelga: el queso derretido y los bordes de la lechuga pueden bajar hasta 1,5 cm (Y negativa).
+   - Rotación 0 y escala 1 aplicadas.
+   - Sin objetos padre.
+6. NO las apiles: ponlas en fila sobre el eje X, separadas 5 cm y todas apoyadas en Y = 0, para poder verlas. La web las coloca después.
+7. Texturas: SÍ, para que parezca comida y no colores planos.
+   - En JPEG, de 1024 × 1024 px como máximo: los dos panes comparten una de 1024, las carnes comparten otra de 1024 y el resto va a 512 o solo con color.
+   - Si no puedes poner texturas, usa colores por vértice con variación (manchas, bordes más oscuros, marcas de parrilla), nunca un solo color plano.
+8. Materiales:
+   - metálico 0 y rugosidad de 0,5 a 0,9; las salsas, 0,3 para que brillen, y el pan con un poco de brillo;
+   - todo opaco, nada transparente;
+   - las láminas finas (queso, lechuga) con grosor o de doble cara.
+9. Formas suaves: lo redondo con al menos 48 lados, y bordes irregulares en las carnes, la lechuga y la cebolla (no cilindros perfectos).
+10. Triángulos: respeta el máximo de cada pieza; en total, 60.000 como máximo.
+11. Sin cámaras, luces, animaciones, plato, mesa ni texto.
+12. Compresión:
+   - si puedes, usa Draco (KHR_draco_mesh_compression), por ejemplo con «npx @gltf-transform/cli draco entrada.glb salida.glb»;
+   - NUNCA Meshopt ni KTX2, y no uses el comando «optimize», que une piezas y borra nombres;
+   - si no puedes comprimir, entrégalo igual aunque pese hasta 8 MB: yo lo comprimo.
+
+LAS PIEZAS (nombre exacto · cómo se ve, según mis fotos · medida real: ancho × fondo × alto · triángulos máximos)
+- pan_abajo · base de pan brioche, con la cara cortada hacia arriba, la miga clara apenas tostada y el costado dorado · 0,115 × 0,115 × 0,025 m · 3.000
+- pan_arriba · tapa de pan brioche abombada, dorada y brillante, con AJONJOLÍ NEGRO arriba; por debajo, la miga · 0,12 × 0,12 × 0,05 m · 6.000
+- carne_cordero · medallón de cordero a la parrilla, café oscuro, con costra y bordes irregulares · 0,11 × 0,11 × 0,018 m · 4.000
+- carne_res · medallón de res de 140 g, igual pero un poco más chico · 0,105 × 0,105 × 0,016 m · 4.000
+- carne_smash · carne de res aplastada (smash), delgada, ancha y con los bordes crocantes, como en la foto de la Big Smash · 0,12 × 0,12 × 0,01 m · 4.000
+- pollo · filete de pollo a la plancha, ovalado y dorado, con marcas · 0,12 × 0,09 × 0,015 m · 4.000
+- queso_cheddar · lámina de cheddar naranja derretida que cae por los bordes en puntas · 0,10 × 0,10 × 0,004 m (las puntas bajan hasta 1,5 cm) · 2.500
+- queso_provolone · lámina de provolone ahumado derretido, blanco amarillento · igual que el cheddar · 2.500
+- tocino · 2 tiras de tocino crocante onduladas, rojizas y con la grasa clara · 0,11 × 0,05 × 0,006 m · 3.000
+- lechuga · hoja de lechuga crespa verde que sobresale del pan · 0,13 × 0,13 × 0,012 m (los bordes bajan hasta 1 cm) · 5.000
+- cebolla_caramelizada · montoncito de tiras de cebolla, de color café dorado brillante · 0,09 × 0,09 × 0,01 m · 4.000
+- pina · rodaja de piña a la parrilla, con marcas y con su agujero · 0,09 m de diámetro, agujero de 0,025 m y 0,012 m de alto · 3.000
+- huevo · huevo frito con la yema entera y la clara de borde irregular · 0,11 × 0,10 × 0,015 m · 3.000
+- aguacate · 4 a 5 láminas de aguacate en abanico, verde claro con el borde verde oscuro · 0,09 × 0,06 × 0,008 m · 2.500
+- salsa_casa · capa fina de salsa color crema, con gotas en el borde · 0,09 m de diámetro × 0,003 m · 1.500
+- salsa_jack · igual, café oscuro brillante · 1.500
+- salsa_bbq · igual, rojo oscuro · 1.500
+- salsa_honey_mustard · igual, amarillo mostaza · 1.500
+- base_hamburguesa · tabla de madera rectangular con papel kraft estampado encima, como en las fotos · 0,30 × 0,22 × 0,02 m · 2.000
+
+LO QUE TE PIDO, EN ORDEN
+Paso 1. Dime con sinceridad si puedes crear tú el .glb con Python y darme el enlace para descargarlo, cumpliendo todo lo de arriba. Si hay algo que no puedes (texturas, Draco), dime qué es y sigue con lo que sí puedes.
+Paso 2. Crea kit_hamburguesas.glb. Después de crearlo, VUELVE A ABRIRLO y muéstrame este informe, sacado del archivo y no de tu memoria:
+  - la lista de objetos en orden, con: el nombre; el ancho, el fondo y el alto en metros; la Y mínima y la Y máxima (relativas a su origen); los triángulos; cuántos materiales tiene; y sus texturas, con el tamaño en píxeles;
+  - el total de triángulos, las extensiones de glTF que usa y el peso del archivo en bytes.
+  Si algo no cumple la ficha, corrígelo antes de dármelo.
+Paso 3. Hazme dos imágenes (renders) para compararlas con mis fotos:
+  - el kit, con todas las piezas en fila;
+  - una hamburguesa armada a mano, por ejemplo, de abajo hacia arriba: pan_abajo, lechuga, carne_cordero, queso_cheddar, tocino, cebolla_caramelizada, salsa_casa, pan_arriba.
+
+Reglas:
+- No cambies ningún nombre.
+- No agregues ni quites piezas.
+- No inventes medidas distintas sin avisarme.
+- Si algo no se puede cumplir, dime cuál y por qué.
+
+----- HASTA AQUÍ -----
+
+
+======================================================================
+PROMPT 2 · PLATO SERVIDO (un chat por plato)
+Adjunta la foto del plato y pega su bloque de partes donde dice
+[PEGA AQUÍ EL BLOQUE DE TU PLATO]. Los bloques están más abajo.
+======================================================================
+
+----- COPIA DESDE AQUÍ -----
+
+Hola. Necesito el modelo 3D de un plato de mi restaurante, El Ojo del Amo, en Quito, para mi web. Te adjunto la foto real del plato: el modelo tiene que parecerse a ella.
+
+PARA QUÉ ES
+En la web, el cliente abre el plato, lo ve en 3D y lo gira con el dedo. Si toca «Separar ingredientes», cada parte de la comida sube un poco para verla.
+También lo personaliza:
+- si quita una parte, la web la esconde;
+- si elige una opción (por ejemplo, papas fritas en vez de cocinadas), la web muestra esa;
+- si AGREGA una porción (huevo, aguacate, papas fritas…), la web la pone en uno de los lugares libres del plato que marcas con las «ranuras».
+La web reconoce cada parte SOLO por su nombre exacto.
+
+EL ARCHIVO (su nombre está en el bloque del plato)
+1. glTF 2.0 binario (.glb): un solo archivo con las texturas adentro.
+2. Un objeto (nodo) por parte, con el NOMBRE EXACTO de la lista: minúsculas, sin tildes, sin ñ y sin espacios. Si una parte tiene varias piezas o materiales (por ejemplo, 3 filetes), quedan DENTRO de ese objeto.
+3. Tamaño real en metros. Eje Y hacia arriba, y el frente del plato mirando hacia +Z. La base del recipiente va en Y = 0, centrada en X = 0 y Z = 0.
+4. Cada parte de comida va EN SU LUGAR, como en la foto, apoyada sobre el recipiente.
+   - Su origen (0,0,0 local) en el centro de la base donde se apoya.
+   - Rotación 0 y escala 1 aplicadas en cada objeto.
+   - Sin objetos padre.
+5. Las partes opcionales y las opciones van TODAS en el archivo, en su lugar, aunque se superpongan: la web muestra solo la que corresponde.
+6. Ranuras: 2 objetos VACÍOS (sin malla) llamados ranura_1 y ranura_2.
+   - Van sobre el recipiente, donde quede espacio libre para agregar una porción (unos 8 cm de ancho cada una), a la altura de la superficie donde se apoyaría.
+   - Si no puedes exportar objetos vacíos, haz un disco plano de 6 cm × 1 mm con ese nombre: la web lo esconde.
+7. Texturas: SÍ, que parezca comida y no colores planos.
+   - En JPEG, de 1024 × 1024 px como máximo: el recipiente y la parte principal a 1024, lo demás a 512.
+   - Si no puedes texturizar, usa colores por vértice con variación.
+8. Materiales:
+   - la comida, con metálico 0 y rugosidad de 0,5 a 0,9; las salsas, 0,3;
+   - el hierro del sartén, con metálico de 0,6 a 0,8 y rugosidad 0,6;
+   - todo opaco.
+9. Máximo 50.000 triángulos en total.
+10. Sin cámaras, luces, animaciones, mesa ni texto.
+11. Compresión:
+   - Draco si puedes (npx @gltf-transform/cli draco);
+   - NUNCA Meshopt ni KTX2, y no uses «optimize»;
+   - si no puedes comprimir, entrégalo igual aunque pese hasta 8 MB: yo lo comprimo.
+
+LAS PARTES DE ESTE PLATO
+[PEGA AQUÍ EL BLOQUE DE TU PLATO]
+
+LO QUE TE PIDO
+Paso 1. Dime con sinceridad si puedes crear tú el .glb con Python, y qué no puedes cumplir.
+Paso 2. Crea el archivo, VUELVE A ABRIRLO y muéstrame el informe sacado del archivo:
+  - cada objeto, con su tamaño (ancho, fondo y alto), su posición (X, Y, Z), sus triángulos, sus materiales y sus texturas;
+  - el total de triángulos, las extensiones y el peso en bytes.
+Paso 3. Hazme un render en vista 3/4 para compararlo con la foto.
+
+Reglas:
+- No cambies los nombres.
+- No agregues comida que el plato no lleva.
+- Avísame si algo no se puede cumplir.
+
+----- HASTA AQUÍ -----
+
+
+----------------------------------------------------------------------
+BLOQUE A · PARRILLADA DE POLLO (especial de reservas)
+Archivo: parrillada_pollo.glb · Foto: parrillada-de-pollo
+----------------------------------------------------------------------
+- plato · sartén de hierro fundido rectangular con 2 asas, sobre una tabla de madera roja, como en la foto · sartén de 0,30 × 0,20 × 0,035 m y tabla de 0,36 × 0,25 × 0,02 m · 6.000
+- pollo_parrilla · 3 filetes de pollo a la parrilla, con marcas y hierbas, uno junto a otro · 0,20 × 0,13 × 0,02 m en total · 10.000
+- papas_cocinadas · 6 mitades de papa doradas con hierbas · 0,12 × 0,08 × 0,04 m · 6.000
+- papas_fritas · porción de papas fritas gruesas, EN EL MISMO LUGAR que papas_cocinadas: es la otra opción, y la web muestra una sola · 0,12 × 0,08 × 0,045 m · 6.000
+- verduras · rodajas de zucchini a la parrilla y algo de pimiento · 0,10 × 0,06 × 0,02 m · 5.000
+- ranura_1 y ranura_2 · objetos vacíos donde quede espacio libre
+
+----------------------------------------------------------------------
+BLOQUE B · CORTE DE BRAZO Y PIERNA
+Archivo: corte_brazo_pierna.glb · Foto: corte-de-brazo-y-pierna
+----------------------------------------------------------------------
+- plato · sartén de hierro fundido con 2 asas, sobre una tabla de madera roja (igual que en la parrillada) · sartén de 0,30 × 0,20 × 0,035 m y tabla de 0,36 × 0,25 × 0,02 m · 6.000
+- cordero_corte · 2 cortes de cordero a la parrilla, alargados, con marcas y ajo picado encima · 0,22 × 0,12 × 0,025 m · 12.000
+- papas_cocinadas · 4 papas doradas con hierbas · 0,10 × 0,08 × 0,045 m · 6.000
+- vegetales_salteados · zucchini, pimiento rojo, cebolla y tomate cherry salteados · 0,12 × 0,08 × 0,035 m · 6.000
+- ranura_1 y ranura_2 · objetos vacíos donde quede espacio libre
+
+----------------------------------------------------------------------
+BLOQUE C · SECO DE CHIVO
+Archivo: seco_de_chivo.glb · Foto: seco-de-chivo
+----------------------------------------------------------------------
+- plato · plato blanco redondo de porcelana · 0,27 m de diámetro × 0,025 m · 4.000
+- arroz · montón de arroz amarillo con perejil · 0,13 × 0,10 × 0,04 m · 6.000
+- seco_chivo · 3 a 4 presas de chivo en salsa espesa café rojiza, con la salsa formando un charco · 0,15 × 0,12 × 0,045 m · 12.000
+- ensalada · hoja de lechuga crespa con 1 o 2 rodajas de tomate · 0,09 × 0,06 × 0,025 m · 3.000
+- aguacate · 1 tajada gruesa de aguacate · 0,07 × 0,04 × 0,015 m · 1.500
+- ranura_1 y ranura_2 · objetos vacíos donde quede espacio libre
+
+(Para otros platos, como el Rack de Cordero o el Ribeye, se arma un bloque
+igual cuando tengas su foto: dime y te lo escribo.)
+
+
+======================================================================
+PROMPT 3 · KIT DE PORCIONES (kit_porciones.glb) · al final, no urgente
+Adjunta: parrillada-de-pollo, corte-de-brazo-y-pierna, seco-de-chivo
+y big-smash (por las papas fritas)
+======================================================================
+
+----- COPIA DESDE AQUÍ -----
+
+Hola. Necesito un archivo 3D para la web de mi restaurante, El Ojo del Amo, en Quito. Es un KIT de porciones: cada porción suelta, una sola vez y con su nombre exacto. Cuando un cliente agrega una porción a su plato (por ejemplo, papas fritas a una hamburguesa), la web toma esa pieza del kit y la pone en un lugar libre del plato. La web reconoce cada pieza SOLO por su nombre. Te adjunto fotos de mis platos para que se parezcan.
+
+EL ARCHIVO: kit_porciones.glb
+1. glTF 2.0 binario (.glb): un solo archivo con todo adentro.
+2. Un objeto (nodo) por porción, con el NOMBRE EXACTO de la lista: minúsculas, sin tildes, sin ñ y sin espacios. Si una porción tiene varias piezas (papas, chorizos), quedan DENTRO de ese objeto.
+3. Tamaño real en metros. Eje Y hacia arriba.
+4. El origen de cada porción, en el centro de su base. Rotación 0 y escala 1 aplicadas, sin objetos padre.
+5. En fila sobre el eje X, separadas 5 cm y apoyadas en Y = 0.
+6. Texturas en JPEG de 512 × 512 px como máximo, o colores por vértice con variación. Metálico 0, todo opaco.
+7. Máximo 45.000 triángulos en total. Sin cámaras, luces, animaciones, platos ni texto.
+8. Compresión Draco si puedes; NUNCA Meshopt ni KTX2; no uses «optimize». Si no puedes comprimir, entrégalo igual aunque pese hasta 8 MB.
+
+LAS PORCIONES (nombre exacto · cómo se ve · medida real · triángulos máximos)
+- papas_fritas · papas fritas gruesas sazonadas con páprika, en montón, como en la foto de la Big Smash · 0,12 × 0,09 × 0,05 m · 6.000
+- papas_salteadas · papas en cubos doradas con hierbas · 0,10 × 0,08 × 0,04 m · 5.000
+- papas_cocinadas · 5 mitades de papa doradas con hierbas, como en la parrillada · 0,11 × 0,08 × 0,045 m · 5.000
+- arroz · montón de arroz amarillo con perejil, como en el seco · 0,11 × 0,09 × 0,04 m · 5.000
+- vegetales_salteados · zucchini, pimiento rojo, cebolla y tomate cherry · 0,11 × 0,08 × 0,035 m · 6.000
+- ensalada · hojas de lechuga crespa con rodajas de tomate · 0,10 × 0,08 × 0,035 m · 4.000
+- chorizo · 3 chorizos cuencanos a la parrilla · 0,10 × 0,07 × 0,03 m · 4.000
+- seco_porcion · pocillo blanco con seco de chivo · 0,10 m de diámetro × 0,05 m · 5.000
+
+LO QUE TE PIDO
+Paso 1. Dime si puedes hacerlo con Python y qué no puedes cumplir.
+Paso 2. Crea el archivo, VUELVE A ABRIRLO y muéstrame el informe sacado del archivo: cada objeto con su tamaño, su Y mínima y su Y máxima, sus triángulos y sus texturas; el total, las extensiones y el peso en bytes.
+Paso 3. Un render del kit en fila.
+
+Reglas:
+- No cambies nombres.
+- No agregues ni quites porciones.
+- Avísame si algo no se puede cumplir.
+
+----- HASTA AQUÍ -----
+
+
+======================================================================
+PROMPT 4 · CAMINO REALISTA (si lo de ChatGPT se ve muy «de dibujo»)
+Requiere una cuenta en Meshy (meshy.ai) o Tripo y Blender (gratis,
+blender.org). Primero se generan las piezas una por una; después, un
+script de Blender las nombra, las escala y arma el kit.
+======================================================================
+
+----- COPIA DESDE AQUÍ -----
+
+Hola. Quiero hacer el kit 3D de ingredientes de las hamburguesas de mi restaurante con aspecto de comida real. Te adjunto mis fotos. Voy a usar un generador de 3D a partir de imagen (Meshy o Tripo), una pieza a la vez, y después Blender para unirlas en un solo archivo. Necesito tres cosas.
+
+(1) IMÁGENES DE REFERENCIA. Hazme una imagen por pieza de esta lista: pan_abajo, pan_arriba, carne_cordero, carne_res, carne_smash, pollo, queso_cheddar, queso_provolone, tocino, lechuga, cebolla_caramelizada, pina, huevo, aguacate y base_hamburguesa. Las salsas no: esas las hace el script. Cada imagen:
+- el ingrediente solo, entero y centrado, sin tocar los bordes;
+- vista 3/4, desde un poco arriba;
+- fondo blanco liso y luz suave y pareja, sin sombras fuertes;
+- aspecto de foto real de comida, parecido a mis fotos: pan brioche dorado con ajonjolí negro, cheddar naranja derretido, tocino crocante;
+- sin plato, sin texto y sin otros objetos;
+- cuadrada, de 1024 × 1024;
+- el mismo estilo y la misma luz en todas.
+Nombra cada imagen con el nombre exacto de la pieza.
+
+(2) OPCIONES DEL GENERADOR. Dime qué elijo en Meshy y en Tripo:
+- triángulos, no cuadriláteros (en Tripo, los cuadriláteros solo salen en FBX);
+- la cantidad de triángulos de cada pieza: pan_arriba 6.000, pan_abajo 3.000, carnes y pollo 4.000, quesos 2.500, tocino 3.000, lechuga 5.000, cebolla 4.000, piña y huevo 3.000, aguacate 2.500 y base 2.000;
+- exportar en GLB.
+
+(3) UN SCRIPT DE PYTHON PARA BLENDER (bpy, Blender 4.2 LTS o más nuevo) que haga todo esto:
+- importe desde una carpeta los .glb de cada pieza (un archivo por pieza, llamado con su nombre exacto);
+- cree las 4 salsas como capas finas con su color: salsa_casa en crema, salsa_jack en café oscuro brillante, salsa_bbq en rojo oscuro y salsa_honey_mustard en amarillo mostaza (0,09 m de diámetro × 0,003 m, con gotas en el borde);
+- renombre cada objeto, y su malla, con su nombre exacto, y una en un solo objeto las partes de una misma pieza;
+- escale cada pieza a su medida real en metros:
+  - pan_abajo 0,115 × 0,115 × 0,025; pan_arriba 0,12 × 0,12 × 0,05;
+  - carne_cordero 0,11 × 0,11 × 0,018; carne_res 0,105 × 0,105 × 0,016; carne_smash 0,12 × 0,12 × 0,01; pollo 0,12 × 0,09 × 0,015;
+  - quesos 0,10 × 0,10 × 0,004; tocino 0,11 × 0,05 × 0,006; lechuga 0,13 × 0,13 × 0,012;
+  - cebolla_caramelizada 0,09 × 0,09 × 0,01; pina 0,09 de diámetro × 0,012; huevo 0,11 × 0,10 × 0,015; aguacate 0,09 × 0,06 × 0,008;
+  - base_hamburguesa 0,30 × 0,22 × 0,02;
+- aplique rotación y escala, y ponga el origen de cada pieza en el centro de su cara de abajo (en el queso y la lechuga, en el plano donde se apoyan, dejando por debajo lo que cuelga);
+- reduzca los triángulos al máximo de cada pieza con Decimate, reduzca las texturas a 1024 (panes, carnes y base) o 512 (el resto) y ponga metálico = 0;
+- ponga las piezas en fila sobre el eje X, separadas 5 cm y apoyadas en altura 0, sin apilarlas;
+- borre cámaras, luces y objetos vacíos;
+- exporte kit_hamburguesas.glb con: formato glb, +Y Up, modificadores aplicados, imágenes JPEG de calidad 85, compresión Draco nivel 6 y SIN Meshopt;
+- imprima al final un informe: cada objeto con su tamaño, su Y mínima y su Y máxima, sus triángulos, sus materiales y sus texturas, el total de triángulos y el peso en bytes. Que avise en MAYÚSCULAS si pasa de 1.572.864 bytes o de 60.000 triángulos.
+
+Reglas: no cambies ningún nombre, no agregues ni quites piezas, y avísame si algo no se puede cumplir.
+
+----- HASTA AQUÍ -----
+
+
+======================================================================
+ANTES DE MANDÁRMELO: LISTA DE CONTROL
+======================================================================
+
+[ ] Los nombres son exactamente los de la lista: ni uno más ni uno menos.
+[ ] Kits: las piezas en fila y NO apiladas. Platos: cada parte en su lugar,
+    con ranura_1 y ranura_2.
+[ ] Eje Y hacia arriba, tamaño real en metros y el origen en la base (o en
+    el plano donde se apoya) de cada pieza.
+[ ] Con texturas, o con colores con variación. Nada transparente.
+[ ] Los triángulos dentro del máximo.
+[ ] Sin cámaras, luces ni animaciones. Sin Meshopt ni KTX2.
+[ ] El informe de ChatGPT sale del archivo, no de su memoria.
+
+Cuando lo tengas, déjalo en la raíz del proyecto (como el zip de fotos) y
+avísame. Yo lo reviso con un programa (nombres, medidas, triángulos y peso),
+lo comprimo con Draco sin tocar los nombres y lo pruebo en la app local
+antes de que lo veas.
+
+
+======================================================================
+PREGUNTAS PARA TI (Mateo)
+======================================================================
+
+1. La foto «de-pina», ¿es la Piña Lamb (cordero) o la Piña Grill (res)?
+2. En la foto de la Big Smash se ven 2 carnes delgadas. ¿Son 2 de 100 g?
+   Así la web pone 2 piezas «carne_smash».
+3. ¿Qué lleva la Hamburguesa de Res (Infantil)?
+4. El orden de las capas de cada hamburguesa se pone en el panel, en la
+   receta del plato. Confírmalo con la cocina. En tus fotos la lechuga va
+   abajo, sobre el pan, y la salsa arriba, bajo la tapa.

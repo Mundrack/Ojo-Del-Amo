@@ -1,0 +1,27 @@
+{
+  "prueba": "Lighthouse en la app local, perfil de celular (T6)",
+  "fecha": "2026-10-25T11:16:02.680Z",
+  "lighthouse": "lighthouse@12.8.2",
+  "nota": "El rendimiento es de la laptop: no se compara con producción.",
+  "resultados": {
+    "/": {
+      "accessibility": 100,
+      "best-practices": 100,
+      "seo": 100,
+      "performance": 83
+    },
+    "/menu": {
+      "accessibility": 100,
+      "best-practices": 100,
+      "seo": 100,
+      "performance": 84
+    },
+    "/pedido": {
+      "accessibility": 100,
+      "best-practices": 100,
+      "seo": 100,
+      "performance": 72
+    }
+  },
+  "bajo_el_minimo": []
+}

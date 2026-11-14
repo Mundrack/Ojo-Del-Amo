@@ -1,0 +1,47 @@
+{
+  "channels": {
+    "items": [
+      {
+        "id": "UCsim000000000000000000",
+        "contentDetails": { "relatedPlaylists": { "uploads": "UUsim000000000000000000" } }
+      }
+    ]
+  },
+  "playlistItems": {
+    "items": [
+      { "contentDetails": { "videoId": "short0001AAA" } },
+      { "contentDetails": { "videoId": "long00001BBB" } },
+      { "contentDetails": { "videoId": "old000001CCC" } }
+    ]
+  },
+  "videos": {
+    "items": [
+      {
+        "id": "short0001AAA",
+        "snippet": {
+          "publishedAt": "2026-10-09T23:15:00Z",
+          "title": "¿Con o sin ají? #shorts",
+          "description": "Así servimos el yaguarlocro en la parrilla."
+        },
+        "statistics": { "viewCount": "15230", "likeCount": "812", "commentCount": "57" },
+        "contentDetails": { "duration": "PT45S" }
+      },
+      {
+        "id": "long00001BBB",
+        "snippet": {
+          "publishedAt": "2026-10-07T14:00:00Z",
+          "title": "Un día en la cocina",
+          "description": ""
+        },
+        "statistics": { "viewCount": "2040", "likeCount": "96" },
+        "contentDetails": { "duration": "PT12M8S" }
+      },
+      {
+        "id": "old000001CCC",
+        "snippet": { "publishedAt": "2026-09-01T10:00:00Z", "title": "Antiguo" },
+        "statistics": { "viewCount": "100", "likeCount": "1", "commentCount": "0" },
+        "contentDetails": { "duration": "PT1H2M3S" }
+      }
+    ]
+  }
+}
