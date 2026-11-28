@@ -1,0 +1,546 @@
+# Pipeline de CI de El Ojo del Amo en CircleCI: el traslado del pipeline de
+# Jenkins (ci/jenkins/Jenkinsfile y su librería compartida «ojo-ci»).
+#
+# Igual que en Jenkins: no despliega, no toca Supabase y no usa claves reales.
+# El build lleva los mismos valores de relleno que Jenkins y que
+# .github/workflows/ci.yml. Los únicos secretos (TELEGRAM_TOKEN y
+# TELEGRAM_CHAT_ID) viven en Project Settings → Environment Variables de
+# CircleCI, nunca en este archivo.
+#
+# Equivalencias principales con Jenkins:
+#   stages / parallel          → jobs y workflows (un grafo: fan-out y fan-in)
+#   librería compartida vars/  → commands: y jobs con parameters:
+#   librería resources/ojo/    → .circleci/modulos.sh y los .mjs de la librería
+#   parameters {}              → parameters: del pipeline (simular_fallo, sin_cache)
+#   when { expression }        → when: de cada workflow con pipeline.git.branch
+#   post { success / failure } → steps con when: on_success / when: on_fail
+#   junit + archiveArtifacts   → store_test_results + store_artifacts
+#
+# Sin orbs a propósito: el archivo se valida sin conexión con
+# «circleci config validate» y todo lo que hace está a la vista.
+version: 2.1
+
+# ---------------------------------------------------------------------------
+# Parámetros del pipeline (Jenkins: parameters { booleanParam ... }).
+# Se mandan al disparar el pipeline por la API v2 o desde «Trigger Pipeline».
+# El parámetro RAMA de Jenkins no hace falta: CircleCI corre la rama del push
+# (o la que se pida al disparar) y la expone como pipeline.git.branch.
+# ---------------------------------------------------------------------------
+parameters:
+  simular_fallo:
+    type: boolean
+    default: false
+    description: >-
+      Agrega una prueba rota al módulo «pedidos», solo dentro del contenedor de
+      CircleCI (demostración controlada). El repositorio no cambia.
+  sin_cache:
+    type: boolean
+    default: false
+    description: >-
+      Instala y compila en frío (caché de npm y de Next.js con otra clave, que
+      nunca existe) para comparar con la caché.
+
+# ---------------------------------------------------------------------------
+# Executor (Jenkins: agent any + environment {}).
+# cimg/node:22.23.5 es la imagen oficial de CircleCI con Node 22, el mismo de
+# .nvmrc y de la imagen de Jenkins. La versión va fija para que las corridas
+# sean reproducibles. medium = 2 vCPU y 4 GB, incluido en el plan gratis.
+# ---------------------------------------------------------------------------
+executors:
+  nodo:
+    docker:
+      - image: cimg/node:22.23.5
+    resource_class: medium
+    working_directory: ~/proyecto
+    environment:
+      HUSKY: "0"
+      NEXT_TELEMETRY_DISABLED: "1"
+      # Valores públicos de relleno, como en Jenkins y en ci.yml: nunca las
+      # claves reales.
+      NEXT_PUBLIC_SUPABASE_URL: https://ci-build.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-build-anon-key
+  # El aviso final solo hace un curl: no necesita 4 GB.
+  aviso:
+    docker:
+      - image: cimg/node:22.23.5
+    resource_class: small
+
+# ---------------------------------------------------------------------------
+# Comandos reutilizables: el equivalente de libreria/vars/ en Jenkins.
+# ---------------------------------------------------------------------------
+commands:
+  # Jenkins: checkout con github-deploy-key. CircleCI usa la llave de solo
+  # lectura que crea al seguir el proyecto. Después, node_modules del
+  # workspace que dejó el job «instalar».
+  preparar:
+    description: Código del commit y node_modules del job «instalar»
+    steps:
+      - checkout
+      - attach_workspace:
+          at: ~/proyecto
+
+  # Jenkins: ojoCache.npmCi(). Restaura la caché de npm (~/.npm), corre
+  # npm ci y mide paquetes, descargas de internet, segundos y tamaño, en
+  # test-results/circleci/cache-npm.json, con el mismo cálculo de Jenkins.
+  instalar-dependencias:
+    description: npm ci con la caché de npm medida
+    parameters:
+      prefijo:
+        type: string
+        description: Prefijo de la clave de caché
+      en_frio:
+        type: boolean
+        default: false
+        description: Vacía ~/.npm antes de instalar y no guarda la caché
+    steps:
+      - restore_cache:
+          name: Restaurar la caché de npm (<< parameters.prefijo >>)
+          keys:
+            - << parameters.prefijo >>-{{ arch }}-{{ checksum "package-lock.json" }}
+            # Si cambió el package-lock, sirve la última caché: npm ci baja solo lo nuevo.
+            - << parameters.prefijo >>-{{ arch }}-
+      - run:
+          name: npm ci (caché de npm medida)
+          command: |
+            set -euo pipefail
+            EN_FRIO="<< parameters.en_frio >>"
+            R=test-results/circleci
+            mkdir -p "$R"
+            if [ "$EN_FRIO" = "true" ]; then rm -rf ~/.npm; fi
+            antes=$(du -sm ~/.npm 2>/dev/null | cut -f1 || true)
+            inicio=$(date +%s)
+            if ! npm ci --prefer-offline --no-audit --no-fund --no-update-notifier \
+              --loglevel=http > "$R/npm-ci.log" 2>&1; then
+              tail -40 "$R/npm-ci.log"
+              exit 1
+            fi
+            seg=$(( $(date +%s) - inicio ))
+            despues=$(du -sm ~/.npm | cut -f1)
+            paquetes=$(grep -oE "added [0-9]+ packages" "$R/npm-ci.log" | grep -oE "[0-9]+" | tail -1 || true)
+            descargas=$(grep -c "(cache miss)" "$R/npm-ci.log" || true)
+            nm=$(du -sm node_modules | cut -f1)
+            printf '{"paquetes":%s,"descargas":%s,"segundos":%s,"antesMB":%s,"despuesMB":%s,"nodeModulesMB":%s,"frio":%s}\n' \
+              "${paquetes:-0}" "${descargas:-0}" "$seg" "${antes:-0}" "${despues:-0}" "$nm" "$EN_FRIO" \
+              > "$R/cache-npm.json"
+            echo "Caché de npm: ${paquetes:-0} paquetes instalados, ${descargas:-0} descargados de internet, ${seg} s (caché ${antes:-0} MB -> ${despues:-0} MB; node_modules ${nm} MB)"
+      # En frío no se guarda: la clave fría nunca se reutiliza y no gasta
+      # almacenamiento del plan gratis.
+      - unless:
+          condition: << parameters.en_frio >>
+          steps:
+            - save_cache:
+                name: Guardar la caché de npm (<< parameters.prefijo >>)
+                key: << parameters.prefijo >>-{{ arch }}-{{ checksum "package-lock.json" }}
+                paths:
+                  - ~/.npm
+
+  # Jenkins: ojoNotificar() con resources/ojo/telegram.mjs, desde
+  # post { success } y post { failure }. Aquí es un step con when: on_success
+  # o when: on_fail. Nunca imprime el token ni el chat y nunca cambia el
+  # resultado del job: si Telegram no responde, solo lo anota.
+  avisar-telegram:
+    description: Aviso por Telegram con ✅ o ❌, la rama, el workflow y el link al job
+    parameters:
+      cuando:
+        type: enum
+        enum: [on_success, on_fail]
+        description: on_success (✅) o on_fail (❌)
+    steps:
+      - run:
+          name: Aviso por Telegram (<< parameters.cuando >>)
+          when: << parameters.cuando >>
+          environment:
+            CUANDO: "<< parameters.cuando >>"
+          command: |
+            set +x
+            if [ -z "${TELEGRAM_TOKEN:-}" ] || [ -z "${TELEGRAM_CHAT_ID:-}" ]; then
+              echo "Telegram sin configurar (faltan TELEGRAM_TOKEN o TELEGRAM_CHAT_ID): no se envía el aviso."
+              exit 0
+            fi
+            # La misma regla de ramas que los when: de los workflows de abajo
+            # (y que ojoTipoDeRama en Jenkins): CircleCI no expone el nombre
+            # del workflow en una variable de entorno.
+            case "${CIRCLE_BRANCH:-}" in
+              main) FLUJO="main (completo)" ;;
+              feature/* | fase/*) FLUJO="selectivo (sin build)" ;;
+              *) FLUJO="integracion (sin revisión completa)" ;;
+            esac
+            if [ "$CUANDO" = "on_success" ]; then
+              CABEZA="✅ El Ojo del Amo · CircleCI"
+              RESULTADO="Resultado: ÉXITO"
+            else
+              CABEZA="❌ El Ojo del Amo · CircleCI"
+              RESULTADO="Resultado: FALLÓ en el job ${CIRCLE_JOB}"
+            fi
+            TEXTO=$(printf '%s\n%s\nRama: %s · commit %s\nWorkflow: %s · pipeline #%s\n%s' \
+              "$CABEZA" "$RESULTADO" "${CIRCLE_BRANCH:-?}" "${CIRCLE_SHA1:0:7}" \
+              "$FLUJO" "<< pipeline.number >>" "${CIRCLE_BUILD_URL:-}")
+            codigo=$(curl -sS -m 20 -o /dev/null -w '%{http_code}' \
+              "https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage" \
+              --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
+              --data-urlencode "text=${TEXTO}" || true)
+            codigo=${codigo:-000}
+            if [ "$codigo" = "200" ]; then
+              echo "Aviso enviado a Telegram."
+            else
+              echo "Telegram respondió ${codigo}: el aviso no salió (el job sigue igual)."
+            fi
+            exit 0
+
+  # Jenkins: archiveArtifacts de test-results/jenkins/**.
+  guardar-resultados:
+    description: Sube los reportes del job como artefactos
+    steps:
+      - store_artifacts:
+          path: test-results/circleci
+          destination: resultados
+
+# ---------------------------------------------------------------------------
+# Jobs
+# ---------------------------------------------------------------------------
+jobs:
+  # Jenkins: etapas «1 · Repositorio privado» y «Dependencias (caché de npm)».
+  # node_modules se pasa a los demás jobs por el workspace: un solo npm ci por
+  # pipeline. La alternativa (restaurar la caché y correr npm ci en cada job)
+  # repetiría la instalación 13 veces en main; bajar el workspace no resuelve
+  # dependencias ni corre scripts de instalación, solo descomprime, y garantiza
+  # que todos los jobs usen exactamente los mismos paquetes.
+  instalar:
+    executor: nodo
+    steps:
+      - checkout
+      - run:
+          name: Rama y commit
+          command: |
+            echo "Rama ${CIRCLE_BRANCH} · commit ${CIRCLE_SHA1:0:7} · pipeline #<< pipeline.number >>"
+            echo "simular_fallo=<< pipeline.parameters.simular_fallo >> · sin_cache=<< pipeline.parameters.sin_cache >>"
+            node --version
+            npm --version
+      # sin_cache: otra clave (con el número del job, que nunca se repite), así
+      # la restauración siempre falla y se mide en frío.
+      - when:
+          condition: << pipeline.parameters.sin_cache >>
+          steps:
+            - instalar-dependencias:
+                prefijo: npm-frio-v1-{{ .BuildNum }}
+                en_frio: true
+      - unless:
+          condition: << pipeline.parameters.sin_cache >>
+          steps:
+            - instalar-dependencias:
+                prefijo: npm-v1
+      - persist_to_workspace:
+          root: ~/proyecto
+          paths:
+            - node_modules
+      - guardar-resultados
+      - avisar-telegram:
+          cuando: on_fail
+
+  # Jenkins: etapa «2 · Calidad en paralelo» (tipos, ESLint, Prettier y
+  # secretos) y «Revisión completa (solo main)» (idiomas y código muerto).
+  # Un solo job con un parámetro, que el workflow multiplica con matrix: cada
+  # revisión corre en su propio contenedor, a la vez que las demás.
+  calidad:
+    executor: nodo
+    parameters:
+      revision:
+        type: enum
+        enum: [tipos, eslint, formato, secretos, idiomas, codigo-muerto]
+    environment:
+      # tsc y ESLint con tipos usan bastante memoria; el contenedor tiene 4 GB.
+      NODE_OPTIONS: --max-old-space-size=3072
+    steps:
+      - preparar
+      - run:
+          name: Revisión «<< parameters.revision >>»
+          command: |
+            # CircleCI corre bash con -e: se apaga para resumir ESLint aunque falle.
+            set +e -uo pipefail
+            R=test-results/circleci
+            mkdir -p "$R"
+            case "<< parameters.revision >>" in
+              tipos) npm run typecheck ;;
+              eslint)
+                # Jenkins: ojoCalidad.eslint(). El mismo npm run lint, con el
+                # resultado en JSON y el resumen del script de la librería.
+                npm run lint -- -f json -o "$R/eslint.json"
+                rc=$?
+                node ci/jenkins/libreria/resources/ojo/resumen-eslint.mjs "$R/eslint.json"
+                exit $rc
+                ;;
+              formato) npm run format:check ;;
+              secretos) npm run scan:secrets ;;
+              idiomas) npm run i18n:check ;;
+              codigo-muerto) npm run dead-code ;;
+            esac
+      - guardar-resultados
+      - avisar-telegram:
+          cuando: on_fail
+
+  # Jenkins: etapa «3 · Pruebas por módulo en paralelo» (ojoPruebasPorModulo).
+  # El workflow lo multiplica con matrix: un job por módulo, con el mismo
+  # reparto de archivos que la librería (.circleci/modulos.sh) y su reporte
+  # JUnit. Se eligió matrix y no parallelism + «circleci tests split» porque
+  # split reparte por tiempos o por nombre, no por módulo del sistema: con
+  # matrix la falla de «pedidos» se ve como la falla de ese módulo.
+  pruebas:
+    executor: nodo
+    parameters:
+      modulo:
+        type: enum
+        enum:
+          - pedidos
+          - caja-y-facturacion
+          - inventario-y-finanzas
+          - ia-y-marketing
+          - idiomas-y-pantallas
+          - plataforma-y-seguridad
+    steps:
+      - preparar
+      # Jenkins: SIMULAR_FALLO. La prueba rota solo existe en este contenedor,
+      # que se borra al terminar el job: no hace falta post { cleanup }.
+      - when:
+          condition: << pipeline.parameters.simular_fallo >>
+          steps:
+            - run:
+                name: Fallo controlado (prueba rota en «pedidos»)
+                command: |
+                  printf '%s\n' \
+                    'import { describe, expect, it } from "vitest";' \
+                    '' \
+                    'describe("fallo controlado (solo existe en CircleCI)", () => {' \
+                    '  it("demuestra que el pipeline detecta una prueba rota", () => {' \
+                    '    expect(1 + 1).toBe(3);' \
+                    '  });' \
+                    '});' > tests/unit/pedidos-fallo-controlado.test.ts
+                  echo "Prueba rota agregada: tests/unit/pedidos-fallo-controlado.test.ts"
+      - run:
+          name: Pruebas del módulo «<< parameters.modulo >>»
+          command: |
+            # CircleCI corre bash con -e: se apaga para que el reporte JUnit se
+            # arregle aunque una prueba falle; el job falla igual con exit $rc.
+            set +e -uo pipefail
+            MODULO="<< parameters.modulo >>"
+            R="test-results/circleci/$MODULO"
+            mkdir -p "$R"
+            bash .circleci/modulos.sh --tabla | tee "$R/modulos.txt"
+            mapfile -t ARCHIVOS < <(bash .circleci/modulos.sh "$MODULO")
+            if [ "${#ARCHIVOS[@]}" -eq 0 ]; then
+              echo "El módulo $MODULO no tiene archivos de prueba."
+              exit 0
+            fi
+            echo "Módulo $MODULO: ${#ARCHIVOS[@]} archivos"
+            # Jenkins usaba --maxWorkers=1 porque los 6 módulos compartían la
+            # misma máquina; aquí cada módulo tiene su contenedor con 2 vCPU.
+            npx vitest run --maxWorkers=2 --reporter=default --reporter=junit \
+              --outputFile.junit="$R/junit.xml" "${ARCHIVOS[@]}"
+            rc=$?
+            # El mismo script de la librería de Jenkins: pone el módulo en el
+            # classname, así la pestaña Tests agrupa por módulo.
+            node ci/jenkins/libreria/resources/ojo/junit-modulo.mjs "$R/junit.xml" "$MODULO"
+            exit $rc
+      - store_test_results:
+          path: test-results/circleci
+      - guardar-resultados
+      - avisar-telegram:
+          cuando: on_fail
+
+  # Jenkins: etapa «Build (caché de Next.js)» con ojoCache.build(). Mide el
+  # build y .next/cache en test-results/circleci/cache-next.json.
+  build:
+    executor: nodo
+    environment:
+      NODE_OPTIONS: --max-old-space-size=3072
+    steps:
+      - checkout
+      # Jenkins: ojoCambios.soloDocumentacion(). Si el último commit solo tocó
+      # docs/ o archivos .md, el job termina en verde sin compilar.
+      - run:
+          name: ¿El último commit solo tocó documentación?
+          command: |
+            cambios=$(git diff --name-only HEAD~1 HEAD 2>/dev/null || true)
+            # Cuenta los archivos que no son documentación (sin grep -q, que
+            # cortaría la tubería antes de tiempo).
+            de_codigo=$(printf '%s\n' "$cambios" | grep -cvE '^docs/|[.]md$' || true)
+            if [ -n "$cambios" ] && [ "$de_codigo" = "0" ]; then
+              echo "El último commit solo tocó documentación: no hace falta compilar."
+              circleci-agent step halt
+            else
+              echo "Hay cambios de código: se compila."
+            fi
+      - attach_workspace:
+          at: ~/proyecto
+      - unless:
+          condition: << pipeline.parameters.sin_cache >>
+          steps:
+            - restore_cache:
+                name: Restaurar la caché de Next.js
+                keys:
+                  - next-v1-{{ arch }}-{{ checksum "package-lock.json" }}-{{ .Revision }}
+                  - next-v1-{{ arch }}-{{ checksum "package-lock.json" }}-
+      - when:
+          condition: << pipeline.parameters.sin_cache >>
+          steps:
+            - restore_cache:
+                name: Restaurar la caché de Next.js (clave fría, nunca existe)
+                keys:
+                  - next-frio-v1-{{ .BuildNum }}
+      - run:
+          name: npm run build (caché de Next.js medida)
+          no_output_timeout: 15m
+          command: |
+            set -euo pipefail
+            EN_FRIO="<< pipeline.parameters.sin_cache >>"
+            R=test-results/circleci
+            mkdir -p "$R"
+            if [ "$EN_FRIO" = "true" ]; then rm -rf .next/cache; fi
+            antes=$(du -sm .next/cache 2>/dev/null | cut -f1 || true)
+            inicio=$(date +%s)
+            npm run build 2>&1 | tee "$R/build.log"
+            seg=$(( $(date +%s) - inicio ))
+            despues=$(du -sm .next/cache 2>/dev/null | cut -f1 || true)
+            compilo=$(grep -oE "Compiled successfully in [0-9.]+m?s" "$R/build.log" | tail -1 | sed -E "s/.* in //" || true)
+            printf '{"segundos":%s,"antesMB":%s,"despuesMB":%s,"compilacion":"%s","frio":%s}\n' \
+              "$seg" "${antes:-0}" "${despues:-0}" "${compilo:-}" "$EN_FRIO" > "$R/cache-next.json"
+            echo "Caché de Next.js: build en ${seg} s, compilación ${compilo:-?} (caché ${antes:-0} MB -> ${despues:-0} MB)"
+      - unless:
+          condition: << pipeline.parameters.sin_cache >>
+          steps:
+            - save_cache:
+                name: Guardar la caché de Next.js
+                key: next-v1-{{ arch }}-{{ checksum "package-lock.json" }}-{{ .Revision }}
+                paths:
+                  - .next/cache
+      - guardar-resultados
+      - avisar-telegram:
+          cuando: on_fail
+
+  # Jenkins: post { success }. Un solo ✅ por workflow: este job corre solo si
+  # todos los jobs que requiere terminaron en verde. Los ❌ salen del job que
+  # falló (when: on_fail), así el aviso dice dónde.
+  aviso-final:
+    executor: aviso
+    steps:
+      - run:
+          name: Todo en verde
+          command: echo "El workflow terminó en verde."
+      - avisar-telegram:
+          cuando: on_success
+
+# ---------------------------------------------------------------------------
+# Workflows: la ejecución selectiva por rama (Jenkins: ojoTipoDeRama y los
+# when { expression } de cada etapa). Para cada pipeline corre uno solo:
+#   main                 → completo: calidad, pruebas, build y revisión completa
+#   feature/* y fase/*   → selectivo: calidad y pruebas, sin build
+#   develop y otras      → integración: con build, sin revisión completa
+#
+# El grafo: instalar → (calidad ∥ pruebas) → build → aviso-final. En Jenkins
+# calidad y pruebas eran etapas seguidas en un mismo agente; aquí no dependen
+# entre sí y corren a la vez. El build sigue esperando a las dos.
+# ---------------------------------------------------------------------------
+workflows:
+  main:
+    when:
+      equal: [main, << pipeline.git.branch >>]
+    jobs:
+      - instalar
+      - calidad:
+          name: calidad-<< matrix.revision >>
+          requires: [instalar]
+          matrix:
+            alias: calidad-en-paralelo
+            parameters:
+              revision: [tipos, eslint, formato, secretos]
+      - pruebas:
+          name: pruebas-<< matrix.modulo >>
+          requires: [instalar]
+          matrix:
+            alias: pruebas-por-modulo
+            parameters:
+              modulo:
+                - pedidos
+                - caja-y-facturacion
+                - inventario-y-finanzas
+                - ia-y-marketing
+                - idiomas-y-pantallas
+                - plataforma-y-seguridad
+      - build:
+          requires: [calidad-en-paralelo, pruebas-por-modulo]
+      # Jenkins: «Revisión completa (solo main)». Necesita lo mismo que el
+      # build (calidad y pruebas en verde), así que corre a la vez que él.
+      - calidad:
+          name: completa-<< matrix.revision >>
+          requires: [calidad-en-paralelo, pruebas-por-modulo]
+          matrix:
+            alias: revision-completa
+            parameters:
+              revision: [idiomas, codigo-muerto]
+      - aviso-final:
+          requires: [build, revision-completa]
+
+  selectivo:
+    when:
+      matches:
+        pattern: "^(feature|fase)/.+$"
+        value: << pipeline.git.branch >>
+    jobs:
+      - instalar
+      - calidad:
+          name: calidad-<< matrix.revision >>
+          requires: [instalar]
+          matrix:
+            alias: calidad-en-paralelo
+            parameters:
+              revision: [tipos, eslint, formato, secretos]
+      - pruebas:
+          name: pruebas-<< matrix.modulo >>
+          requires: [instalar]
+          matrix:
+            alias: pruebas-por-modulo
+            parameters:
+              modulo:
+                - pedidos
+                - caja-y-facturacion
+                - inventario-y-finanzas
+                - ia-y-marketing
+                - idiomas-y-pantallas
+                - plataforma-y-seguridad
+      - aviso-final:
+          requires: [calidad-en-paralelo, pruebas-por-modulo]
+
+  integracion:
+    when:
+      and:
+        - not:
+            equal: [main, << pipeline.git.branch >>]
+        - not:
+            matches:
+              pattern: "^(feature|fase)/.+$"
+              value: << pipeline.git.branch >>
+    jobs:
+      - instalar
+      - calidad:
+          name: calidad-<< matrix.revision >>
+          requires: [instalar]
+          matrix:
+            alias: calidad-en-paralelo
+            parameters:
+              revision: [tipos, eslint, formato, secretos]
+      - pruebas:
+          name: pruebas-<< matrix.modulo >>
+          requires: [instalar]
+          matrix:
+            alias: pruebas-por-modulo
+            parameters:
+              modulo:
+                - pedidos
+                - caja-y-facturacion
+                - inventario-y-finanzas
+                - ia-y-marketing
+                - idiomas-y-pantallas
+                - plataforma-y-seguridad
+      - build:
+          requires: [calidad-en-paralelo, pruebas-por-modulo]
+      - aviso-final:
+          requires: [build]
